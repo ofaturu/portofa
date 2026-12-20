@@ -1,0 +1,231 @@
+name: portofa
+
+services:
+  mysql:
+    image: mysql:lts
+    container_name: portofa-mysql
+    restart: unless-stopped
+    mem_limit: 400m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      DB_AUTH_USER: ${DB_AUTH_USER}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD}
+      DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
+      DB_SHOWCASE_PASSWORD: ${DB_SHOWCASE_PASSWORD}
+      DB_INTERACTION_USER: ${DB_INTERACTION_USER}
+      DB_INTERACTION_PASSWORD: ${DB_INTERACTION_PASSWORD}
+    volumes:
+      - portofa_mysql_data:/var/lib/mysql
+      - ./infra/mysql/my.cnf:/etc/mysql/conf.d/portofa.cnf:ro
+      - ./infra/mysql/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    networks:
+      - portofa_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: portofa-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - portofa_redis_data:/data
+    networks:
+      - portofa_net
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: portofa-auth-service
+    restart: unless-stopped
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4001
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_ACCESS_EXPIRES: ${JWT_ACCESS_EXPIRES:-15m}
+      JWT_REFRESH_EXPIRES: ${JWT_REFRESH_EXPIRES:-7d}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_AUTH_USER: ${DB_AUTH_USER}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - portofa_net
+
+  showcase-service:
+    build:
+      context: .
+      dockerfile: services/showcase-service/Dockerfile
+    container_name: portofa-showcase-service
+    restart: unless-stopped
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4002
+      MEDIA_SERVICE_URL: http://media-service:4003
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_AUTH_USER: ${DB_AUTH_USER}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD}
+      DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
+      DB_SHOWCASE_PASSWORD: ${DB_SHOWCASE_PASSWORD}
+      DB_INTERACTION_USER: ${DB_INTERACTION_USER}
+      DB_INTERACTION_PASSWORD: ${DB_INTERACTION_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - portofa_net
+
+  media-service:
+    build:
+      context: .
+      dockerfile: services/media-service/Dockerfile
+    container_name: portofa-media-service
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4003
+      UPLOAD_DIR: /data/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-8}
+    volumes:
+      - portofa_uploads:/data/uploads
+    networks:
+      - portofa_net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: portofa-api-gateway
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4000
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8041}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      AUTH_SERVICE_URL: http://auth-service:4001
+      SHOWCASE_SERVICE_URL: http://showcase-service:4002
+      MEDIA_SERVICE_URL: http://media-service:4003
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_AUTH_USER: ${DB_AUTH_USER}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD}
+      DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
+      DB_SHOWCASE_PASSWORD: ${DB_SHOWCASE_PASSWORD}
+      DB_INTERACTION_USER: ${DB_INTERACTION_USER}
+      DB_INTERACTION_PASSWORD: ${DB_INTERACTION_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      showcase-service:
+        condition: service_started
+      media-service:
+        condition: service_started
+    networks:
+      - portofa_net
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: portofa-web
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NUXT_API_INTERNAL_BASE: ${NUXT_API_INTERNAL_BASE:-http://api-gateway:4000/api/v1}
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-/api/v1}
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - portofa_net
+
+  nginx:
+    image: nginx:alpine
+    container_name: portofa-nginx
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${PORTOFA_HTTP_PORT:-8041}:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - portofa_uploads:/data/uploads:ro
+    depends_on:
+      - web
+      - api-gateway
+    networks:
+      - portofa_net
+
+volumes:
+  portofa_mysql_data:
+  portofa_redis_data:
+  portofa_uploads:
+
+networks:
+  portofa_net:
+    driver: bridge

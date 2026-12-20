@@ -1,0 +1,216 @@
+:root {
+  /* Palette: vercel.com dark theme */
+  --primary: #0074cc;
+  --accent: #7a5a08;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-hover: #141414;
+  --text: #a1a1a1;
+  --text-muted: #8a8a8a;
+  --heading: #ededed;
+  --border: #666666;
+  --hairline: rgba(255, 255, 255, 0.145);
+  --blue: #0070f3;
+
+  /* Typography */
+  --font-sans: 'Geist', 'GeistSans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radius scale */
+  --r-sm: 2px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --r-xl: 16px;
+  --r-full: 9999px;
+
+  /* Spacing scale */
+  --s-2xs: 2px;
+  --s-xs: 6px;
+  --s-sm: 8px;
+  --s-md: 12px;
+  --s-lg: 16px;
+  --s-xl: 20px;
+  --s-2xl: 40px;
+  --s-3xl: 44px;
+  --s-4xl: 80px;
+
+  /* Elevation */
+  --elev-low: rgb(46, 46, 46) 0px 0px 0px 1px;
+  --elev-med: rgba(255, 255, 255, 0.14) 0px 1px 0px 0px;
+  --elev-high: rgba(255, 255, 255, 0.145) 0px 0px 0px 1px, rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgb(0, 0, 0) 0px 0px 0px 1px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.43;
+  font-feature-settings: 'ss11';
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+::selection {
+  background: #ededed;
+  color: #0a0a0a;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--heading);
+  font-weight: 450;
+  font-feature-settings: 'ss11';
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-feature-settings: 'ss11';
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--s-xl);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.divider {
+  background-color: var(--hairline);
+  height: 1px;
+  width: 100%;
+  border: 0;
+}
+
+.card {
+  background-color: var(--bg);
+  border-radius: var(--r-md);
+  box-shadow: var(--elev-low);
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.card:hover {
+  box-shadow: var(--elev-high);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-sm);
+  height: 40px;
+  padding: 0 var(--s-lg);
+  border: 0;
+  border-radius: var(--r-full);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Primary filled #ededed pill button */
+.btn-primary {
+  background-color: var(--heading);
+  color: #0a0a0a;
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+/* Secondary outlined dark pill button */
+.btn-secondary {
+  background-color: var(--surface);
+  color: var(--heading);
+  box-shadow: var(--elev-high);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+}
+
+/* Brand highlight pill button */
+.btn-highlight {
+  background-color: var(--primary);
+  color: var(--heading);
+}
+
+.btn-highlight:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.input {
+  background-color: var(--surface);
+  color: var(--heading);
+  border: 0;
+  border-radius: var(--r-md);
+  padding: var(--s-sm) var(--s-md);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--elev-low);
+  outline: none;
+  transition: box-shadow 0.15s ease;
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus {
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

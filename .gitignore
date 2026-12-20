@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.nuxt/
+.output/
+dist/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Uploads & Backups
+uploads/
+backups/
+*.sql.gz
+*.tar.gz
+
+# IDE
+.vscode/*
+!.vscode/extensions.json

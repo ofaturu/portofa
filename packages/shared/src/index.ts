@@ -1,0 +1,125 @@
+export const WORK_CATEGORIES = [
+  'game-indie',
+  'ui-ux-design',
+  'illustration-3d',
+  'photography',
+  'web-software-iot',
+] as const;
+
+export type WorkCategory = (typeof WORK_CATEGORIES)[number];
+
+export interface CategoryMeta {
+  slug: WorkCategory;
+  label: string;
+  shortLabel: string;
+  accent: string;
+}
+
+export const CATEGORY_LIST: CategoryMeta[] = [
+  { slug: 'game-indie', label: 'Game Indie', shortLabel: 'Game', accent: '#FE6601' },
+  { slug: 'ui-ux-design', label: 'UI/UX & Desain Grafis', shortLabel: 'UI/UX', accent: '#2E8B75' },
+  { slug: 'illustration-3d', label: 'Ilustrasi / 3D / Pixel Art', shortLabel: '3D / Art', accent: '#38BDF8' },
+  { slug: 'photography', label: 'Fotografi', shortLabel: 'Foto', accent: '#F59E0B' },
+  { slug: 'web-software-iot', label: 'Web / Software / IoT', shortLabel: 'Web / IoT', accent: '#10B981' },
+];
+
+export type UserRole = 'creator' | 'player' | 'admin';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt?: string;
+}
+
+export interface AuthRegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  role?: 'creator' | 'player';
+}
+
+export interface AuthLoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface MediaUploadResult {
+  filename: string;
+  thumbFilename: string;
+  coverUrl: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
+export interface DevlogItem {
+  id: string;
+  title: string;
+  content: string;
+  versionTag?: string;
+  createdAt: string;
+}
+
+export interface CommentItem {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface WorkItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: WorkCategory;
+  summary: string;
+  description: string;
+  authorId?: string;
+  authorName: string;
+  authorRole: UserRole;
+  coverImageUrl?: string;
+  coverAccent: string;
+  coverPattern: string;
+  externalUrl?: string;
+  repoUrl?: string;
+  tags: string[];
+  metadata: Record<string, string | number | boolean | string[]>;
+  upvotes: number;
+  rating: number;
+  views: number;
+  trendingScore: number;
+  hasUpvoted?: boolean;
+  devlogs: DevlogItem[];
+  comments: CommentItem[];
+  createdAt: string;
+}
+
+export interface CreateWorkPayload {
+  title: string;
+  category: WorkCategory;
+  summary: string;
+  description?: string;
+  authorName?: string;
+  coverImageUrl?: string;
+  externalUrl?: string;
+  repoUrl?: string;
+  tags?: string[];
+  metadata?: Record<string, string | number | boolean | string[]>;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  meta?: {
+    total: number;
+    cache?: 'HIT' | 'MISS';
+    source?: string;
+  };
+  error?: {
+    code: string;
+    message: string;
+  };
+}
