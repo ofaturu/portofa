@@ -1,0 +1,63 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Portofa Microservices API",
+    "version": "1.0.0",
+    "description": "Dokumentasi terpusat API Gateway Portofa (Auth, Showcase, Media WebP, Interaction, dan Ranking)."
+  },
+  "servers": [{ "url": "http://localhost:8041/api/v1", "description": "Local Nginx Gateway" }],
+  "paths": {
+    "/health": {
+      "get": { "tags": ["System"], "summary": "Cek status API Gateway, MySQL, Redis, dan 5 microservices", "responses": { "200": { "description": "OK" } } }
+    },
+    "/categories": {
+      "get": { "tags": ["System"], "summary": "Daftar 5 kategori karya Portofa", "responses": { "200": { "description": "OK" } } }
+    },
+    "/auth/register": {
+      "post": { "tags": ["Auth"], "summary": "Daftar akun baru (creator / player)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/auth/login": {
+      "post": { "tags": ["Auth"], "summary": "Masuk & set cookie HttpOnly", "responses": { "200": { "description": "OK" } } }
+    },
+    "/auth/me": {
+      "get": { "tags": ["Auth"], "summary": "Profil user login", "responses": { "200": { "description": "OK" } } }
+    },
+    "/auth/logout": {
+      "post": { "tags": ["Auth"], "summary": "Logout & blacklist JWT di Redis", "responses": { "200": { "description": "OK" } } }
+    },
+    "/media/upload": {
+      "post": { "tags": ["Media"], "summary": "Upload gambar -> WebP + thumbnail (strip EXIF GPS)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/works": {
+      "get": { "tags": ["Showcase"], "summary": "Daftar karya (filter kategori, q, sort, bookmarked)", "responses": { "200": { "description": "OK" } } },
+      "post": { "tags": ["Showcase"], "summary": "Publikasikan karya baru (wajib login)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/works/{slug}": {
+      "get": { "tags": ["Showcase"], "summary": "Detail karya berdasarkan slug atau ID", "responses": { "200": { "description": "OK" } } }
+    },
+    "/works/{id}": {
+      "delete": { "tags": ["Showcase"], "summary": "Hapus karya milik sendiri (trigger BullMQ work.deleted)", "responses": { "200": { "description": "OK" } } }
+    },
+    "/works/{id}/devlogs": {
+      "post": { "tags": ["Showcase"], "summary": "Tambah devlog pada karya milik sendiri", "responses": { "201": { "description": "Created" } } }
+    },
+    "/works/{id}/upvote": {
+      "post": { "tags": ["Interaction"], "summary": "Toggle upvote karya (cooldown Redis)", "responses": { "200": { "description": "OK" } } }
+    },
+    "/works/{id}/rating": {
+      "post": { "tags": ["Interaction"], "summary": "Beri rating bintang 1-5 (wajib login)", "responses": { "200": { "description": "OK" } } }
+    },
+    "/works/{id}/comments": {
+      "post": { "tags": ["Interaction"], "summary": "Kirim komentar (antrean moderasi BullMQ)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/works/{id}/bookmark": {
+      "post": { "tags": ["Interaction"], "summary": "Simpan / hapus bookmark koleksi", "responses": { "200": { "description": "OK" } } }
+    },
+    "/works/{id}/report": {
+      "post": { "tags": ["Interaction"], "summary": "Laporkan karya", "responses": { "201": { "description": "Created" } } }
+    },
+    "/ranking/trending": {
+      "get": { "tags": ["Ranking"], "summary": "Leaderboard trending time-decay dari Redis Sorted Set", "responses": { "200": { "description": "OK" } } }
+    }
+  }
+}

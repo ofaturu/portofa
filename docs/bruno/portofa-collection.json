@@ -1,0 +1,65 @@
+{
+  "info": {
+    "name": "Portofa Microservices API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8041/api/v1" },
+    { "key": "workId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "System - Healthcheck",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Kreator Portofa\",\n  \"email\": \"kreator@portofa.id\",\n  \"password\": \"rahasia123\",\n  \"role\": \"creator\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"kreator@portofa.id\",\n  \"password\": \"rahasia123\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Showcase - List Works",
+      "request": { "method": "GET", "url": "{{baseUrl}}/works?sort=trending" }
+    },
+    {
+      "name": "Ranking - Trending Top 5",
+      "request": { "method": "GET", "url": "{{baseUrl}}/ranking/trending?limit=5" }
+    },
+    {
+      "name": "Interaction - Upvote Work",
+      "request": { "method": "POST", "url": "{{baseUrl}}/works/{{workId}}/upvote" }
+    },
+    {
+      "name": "Interaction - Rate Work (1-5)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"score\": 5\n}" },
+        "url": "{{baseUrl}}/works/{{workId}}/rating"
+      }
+    },
+    {
+      "name": "Interaction - Bookmark Work",
+      "request": { "method": "POST", "url": "{{baseUrl}}/works/{{workId}}/bookmark" }
+    }
+  ]
+}
