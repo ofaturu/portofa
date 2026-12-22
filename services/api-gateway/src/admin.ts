@@ -32,7 +32,13 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function createAdminRouter(serviceUrls: { auth: string; showcase: string; media: string }) {
+export function createAdminRouter(serviceUrls: {
+  auth: string;
+  showcase: string;
+  media: string;
+  interaction: string;
+  ranking: string;
+}) {
   const router = express.Router();
 
   // Klaim admin pertama hanya diizinkan jika belum ada admin sama sekali di database
@@ -88,7 +94,7 @@ export function createAdminRouter(serviceUrls: { auth: string; showcase: string;
       }
     };
 
-    const [[uCnt], [wCnt], [dCnt], [cCnt], [vCnt], redisKeys, authSt, showSt, mediaSt] = await Promise.all([
+    const [[uCnt], [wCnt], [dCnt], [cCnt], [vCnt], redisKeys, authSt, showSt, mediaSt, interSt, rankSt] = await Promise.all([
       authPool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM users'),
       showcasePool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM works'),
       showcasePool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM devlogs'),
@@ -98,6 +104,8 @@ export function createAdminRouter(serviceUrls: { auth: string; showcase: string;
       check(serviceUrls.auth),
       check(serviceUrls.showcase),
       check(serviceUrls.media),
+      check(serviceUrls.interaction),
+      check(serviceUrls.ranking),
     ]);
 
     res.json({
@@ -117,6 +125,8 @@ export function createAdminRouter(serviceUrls: { auth: string; showcase: string;
           auth: authSt,
           showcase: showSt,
           media: mediaSt,
+          interaction: interSt,
+          ranking: rankSt,
         },
         redisKeysSample: redisKeys.sort().slice(0, 50),
       },

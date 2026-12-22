@@ -33,6 +33,12 @@ const devlogVersion = ref('');
 const devlogContent = ref('');
 const submittingDevlog = ref(false);
 const deleting = ref(false);
+const ratingBusy = ref(false);
+const bookmarkBusy = ref(false);
+const showReport = ref(false);
+const reportReason = ref('');
+const reportStatus = ref('');
+const interactionError = ref('');
 
 async function toggleUpvote() {
   if (!work.value || upvoting.value) return;
@@ -103,6 +109,67 @@ async function deleteWork() {
     await router.push('/');
   } finally {
     deleting.value = false;
+  }
+}
+
+async function rateWork(score: number) {
+  if (!work.value || ratingBusy.value) return;
+  interactionError.value = '';
+  ratingBusy.value = true;
+  try {
+    const out = await $fetch<
+      ApiResponse<{ rating: number; ratingCount: number; userRating: number; trendingScore: number }>
+    >(`${apiBase}/works/${work.value.id}/rating`, {
+      method: 'POST',
+      credentials: 'include',
+      body: { score },
+    });
+    if (out.success) {
+      work.value.rating = out.data.rating;
+      work.value.ratingCount = out.data.ratingCount;
+      work.value.userRating = out.data.userRating;
+      work.value.trendingScore = out.data.trendingScore;
+    }
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Masuk terlebih dahulu untuk memberi rating.';
+  } finally {
+    ratingBusy.value = false;
+  }
+}
+
+async function toggleBookmark() {
+  if (!work.value || bookmarkBusy.value) return;
+  interactionError.value = '';
+  bookmarkBusy.value = true;
+  try {
+    const out = await $fetch<ApiResponse<{ hasBookmarked: boolean }>>(
+      `${apiBase}/works/${work.value.id}/bookmark`,
+      { method: 'POST', credentials: 'include' },
+    );
+    if (out.success) {
+      work.value.hasBookmarked = out.data.hasBookmarked;
+    }
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Masuk terlebih dahulu untuk menyimpan koleksi.';
+  } finally {
+    bookmarkBusy.value = false;
+  }
+}
+
+async function submitReport() {
+  if (!work.value || reportReason.value.trim().length < 5) return;
+  interactionError.value = '';
+  try {
+    await $fetch(`${apiBase}/works/${work.value.id}/report`, {
+      method: 'POST',
+      credentials: 'include',
+      body: { reason: reportReason.value.trim() },
+    });
+    reportReason.value = '';
+    showReport.value = false;
+    reportStatus.value = 'Laporan diterima dan diteruskan ke admin.';
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Gagal mengirim laporan.';
   }
 }
 </script>
@@ -231,6 +298,36 @@ async function deleteWork() {
             ▲ {{ work.hasUpvoted ? 'Di-upvote' : 'Upvote Karya' }} ({{ work.upvotes }})
           </button>
 
+          <button
+            type="button"
+            class="btn btn-secondary upvote-btn"
+            :disabled="bookmarkBusy"
+            @click="toggleBookmark"
+          >
+            {{ work.hasBookmarked ? 'Tersimpan di Koleksi' : 'Simpan ke Koleksi' }}
+          </button>
+
+          <div class="rating-box">
+            <span class="muted">Beri Rating (1-5)</span>
+            <div class="stars" role="group" aria-label="Beri rating karya">
+              <button
+                v-for="s in 5"
+                :key="s"
+                type="button"
+                class="star-btn tnum"
+                :class="{ active: (work.userRating || 0) >= s }"
+                :disabled="ratingBusy"
+                :aria-label="`Beri rating ${s} bintang`"
+                @click="rateWork(s)"
+              >
+                ★ {{ s }}
+              </button>
+            </div>
+          </div>
+
+          <p v-if="interactionError" class="inter-err" role="alert">{{ interactionError }}</p>
+          <p v-if="reportStatus" class="inter-ok" role="status">{{ reportStatus }}</p>
+
           <hr class="divider" />
 
           <div class="metrics mono tnum">
@@ -264,6 +361,21 @@ async function deleteWork() {
           >
             {{ deleting ? 'Menghapus...' : 'Hapus Karya' }}
           </button>
+
+          <button type="button" class="report-toggle" @click="showReport = !showReport">
+            {{ showReport ? 'Tutup Form Laporan' : 'Laporkan Karya' }}
+          </button>
+
+          <form v-if="showReport" class="comment-form" @submit.prevent="submitReport">
+            <textarea
+              v-model="reportReason"
+              rows="2"
+              class="input"
+              placeholder="Jelaskan alasan pelaporan (min 5 karakter)..."
+              required
+            />
+            <button type="submit" class="btn btn-secondary">Kirim Laporan</button>
+          </form>
         </div>
       </aside>
     </div>
@@ -328,6 +440,56 @@ async function deleteWork() {
 .delete-btn {
   width: 100%;
   color: #fca5a5;
+}
+
+.rating-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+}
+
+.stars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--s-xs);
+}
+
+.star-btn {
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--elev-low);
+  font-size: 12px;
+}
+
+.star-btn.active {
+  background: var(--heading);
+  color: var(--surface);
+}
+
+.inter-err {
+  font-size: 12px;
+  color: #fca5a5;
+}
+
+.inter-ok {
+  font-size: 12px;
+  color: var(--blue);
+}
+
+.report-toggle {
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: left;
+  padding: var(--s-2xs) 0;
+}
+
+.report-toggle:hover {
+  color: var(--heading);
 }
 
 .badge {

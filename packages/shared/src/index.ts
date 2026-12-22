@@ -89,9 +89,12 @@ export interface WorkItem {
   metadata: Record<string, string | number | boolean | string[]>;
   upvotes: number;
   rating: number;
+  ratingCount?: number;
+  userRating?: number;
   views: number;
   trendingScore: number;
   hasUpvoted?: boolean;
+  hasBookmarked?: boolean;
   devlogs: DevlogItem[];
   comments: CommentItem[];
   createdAt: string;

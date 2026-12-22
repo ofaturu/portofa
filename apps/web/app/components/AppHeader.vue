@@ -30,6 +30,7 @@ async function onLogout() {
         <nav class="nav" aria-label="Navigasi utama">
           <NuxtLink to="/" class="nav-link">Explore</NuxtLink>
           <a href="/#trending" class="nav-link">Trending</a>
+          <NuxtLink v-if="user" to="/saved" class="nav-link">Koleksi</NuxtLink>
           <NuxtLink to="/admin" class="nav-link">Console BE</NuxtLink>
         </nav>
       </div>

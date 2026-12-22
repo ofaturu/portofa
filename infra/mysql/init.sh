@@ -57,6 +57,13 @@ CREATE TABLE IF NOT EXISTS devlogs (
   CONSTRAINT fk_devlogs_work FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS ranking_snapshots (
+  work_id CHAR(36) PRIMARY KEY,
+  category VARCHAR(40) NOT NULL,
+  score DECIMAL(8,2) NOT NULL DEFAULT 0,
+  captured_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 USE portofa_interaction;
 CREATE TABLE IF NOT EXISTS work_upvotes (
   work_id CHAR(36) NOT NULL,
@@ -74,5 +81,31 @@ CREATE TABLE IF NOT EXISTS work_comments (
   status ENUM('visible', 'flagged', 'removed') NOT NULL DEFAULT 'visible',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_comments_work (work_id, created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS work_ratings (
+  work_id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  score TINYINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (work_id, user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS work_bookmarks (
+  work_id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (work_id, user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS work_reports (
+  id CHAR(36) PRIMARY KEY,
+  work_id CHAR(36) NOT NULL,
+  reporter_id CHAR(36) NOT NULL,
+  reason VARCHAR(400) NOT NULL,
+  status ENUM('open', 'reviewed', 'dismissed') NOT NULL DEFAULT 'open',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_reports_work (work_id, status)
 ) ENGINE=InnoDB;
 EOSQL

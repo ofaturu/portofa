@@ -160,9 +160,33 @@ export const openApiSpec = {
     '/works/{id}/comments': {
       post: {
         tags: ['Interaction'],
-        summary: 'Kirim komentar pada karya',
+        summary: 'Kirim komentar pada karya (dimoderasi BullMQ)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { '201': { description: 'Komentar tersimpan' } },
+      },
+    },
+    '/works/{id}/rating': {
+      post: {
+        tags: ['Interaction'],
+        summary: 'Beri rating bintang 1-5 pada karya (wajib login)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Rating tersimpan' } },
+      },
+    },
+    '/works/{id}/bookmark': {
+      post: {
+        tags: ['Interaction'],
+        summary: 'Simpan / hapus bookmark koleksi karya (wajib login)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Status bookmark diperbarui' } },
+      },
+    },
+    '/works/{id}/report': {
+      post: {
+        tags: ['Interaction'],
+        summary: 'Laporkan karya untuk moderasi admin',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Laporan tercatat' } },
       },
     },
     '/ranking/trending': {

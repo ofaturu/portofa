@@ -3,18 +3,8 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import swaggerUi from 'swagger-ui-express';
-import { randomUUID } from 'node:crypto';
-import { CATEGORY_LIST, type ApiResponse, type UserRole, type WorkItem } from '@portofa/shared';
-import {
-  calcTrendingScore,
-  fetchWorkItemsFromDb,
-  interactionPool,
-  invalidateWorksCache,
-  redis,
-  seedDatabaseIfEmpty,
-  showcasePool,
-  syncWorkScoreToRedis,
-} from './db.js';
+import { CATEGORY_LIST, type ApiResponse, type UserRole } from '@portofa/shared';
+import { redis, seedDatabaseIfEmpty, showcasePool } from './db.js';
 import { openApiSpec } from './swagger.js';
 import { createAdminRouter } from './admin.js';
 
@@ -25,6 +15,8 @@ const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'portofa_dev_access_secre
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://auth-service:4001';
 const SHOWCASE_SERVICE_URL = process.env.SHOWCASE_SERVICE_URL || 'http://showcase-service:4002';
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
+const INTERACTION_SERVICE_URL = process.env.INTERACTION_SERVICE_URL || 'http://interaction-service:4004';
+const RANKING_SERVICE_URL = process.env.RANKING_SERVICE_URL || 'http://ranking-service:4005';
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:8041')
   .split(',')
@@ -177,7 +169,13 @@ app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSi
 app.use(
   '/api/v1/admin',
   verifyAuth(false),
-  createAdminRouter({ auth: AUTH_SERVICE_URL, showcase: SHOWCASE_SERVICE_URL, media: MEDIA_SERVICE_URL }),
+  createAdminRouter({
+    auth: AUTH_SERVICE_URL,
+    showcase: SHOWCASE_SERVICE_URL,
+    media: MEDIA_SERVICE_URL,
+    interaction: INTERACTION_SERVICE_URL,
+    ranking: RANKING_SERVICE_URL,
+  }),
 );
 
 app.get('/api/v1/health', async (_req, res) => {
@@ -204,10 +202,12 @@ app.get('/api/v1/health', async (_req, res) => {
     redisStatus = 'error';
   }
 
-  const [auth, showcase, media] = await Promise.all([
+  const [auth, showcase, media, interaction, ranking] = await Promise.all([
     check(`${AUTH_SERVICE_URL}/health`),
     check(`${SHOWCASE_SERVICE_URL}/health`),
     check(`${MEDIA_SERVICE_URL}/health`),
+    check(`${INTERACTION_SERVICE_URL}/health`),
+    check(`${RANKING_SERVICE_URL}/health`),
   ]);
 
   res.json({
@@ -217,7 +217,7 @@ app.get('/api/v1/health', async (_req, res) => {
       status: mysqlStatus === 'ok' && redisStatus === 'ok' ? 'ok' : 'degraded',
       mysql: mysqlStatus,
       redis: redisStatus,
-      services: { auth, showcase, media },
+      services: { auth, showcase, media, interaction, ranking },
       timestamp: new Date().toISOString(),
     },
   });
@@ -285,99 +285,30 @@ app.delete('/api/v1/works/:id', rateLimit('works-write', 15, 60), verifyAuth(tru
   void proxyJson(req, res, SHOWCASE_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}`);
 });
 
-// Ranking & Interaction (akan dipindah ke ranking-service & interaction-service di Gelombang B)
-app.get('/api/v1/ranking/trending', rateLimit('ranking-read', 120, 60), async (req, res) => {
-  const category = typeof req.query.category === 'string' ? req.query.category : 'all';
-  const limit = Math.min(20, Math.max(1, Number(req.query.limit || 5)));
-  const zkey = category && category !== 'all' ? `portofa:ranking:trending:${category}` : 'portofa:ranking:trending:all';
-
-  let rankedIds: string[] = [];
-  let cacheHit = false;
-  try {
-    rankedIds = await redis.zrevrange(zkey, 0, limit - 1);
-    cacheHit = rankedIds.length > 0;
-  } catch {
-    rankedIds = [];
-  }
-
-  const allWorks = await fetchWorkItemsFromDb(req.ip || 'anon');
-  let result: WorkItem[];
-  if (rankedIds.length > 0) {
-    const map = new Map(allWorks.map((w) => [w.id, w]));
-    result = rankedIds.map((id) => map.get(id)).filter((w): w is WorkItem => Boolean(w));
-  } else {
-    result = allWorks
-      .filter((w) => category === 'all' || w.category === category)
-      .sort((a, b) => b.trendingScore - a.trendingScore)
-      .slice(0, limit);
-  }
-
-  res.json({
-    success: true,
-    data: result,
-    meta: { total: result.length, cache: cacheHit ? 'HIT' : 'MISS', source: 'redis-zset' },
-  });
+// Ranking Service Proxy
+app.get('/api/v1/ranking/trending', rateLimit('ranking-read', 120, 60), (req, res) => {
+  void proxyJson(req, res, RANKING_SERVICE_URL, '/trending');
 });
 
-app.post('/api/v1/works/:id/upvote', rateLimit('works-upvote', 30, 60), verifyAuth(false), async (req, res) => {
-  const viewer = req.user?.id || req.ip || 'anon';
-  const allWorks = await fetchWorkItemsFromDb(viewer);
-  const work = allWorks.find((w) => w.id === req.params.id || w.slug === req.params.id);
-  if (!work) {
-    res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
-    return;
-  }
-
-  let hasUpvoted = false;
-  if (work.hasUpvoted) {
-    await interactionPool.query('DELETE FROM work_upvotes WHERE work_id = ? AND user_id = ?', [work.id, viewer]);
-    hasUpvoted = false;
-  } else {
-    await interactionPool.query('INSERT IGNORE INTO work_upvotes (work_id, user_id) VALUES (?, ?)', [work.id, viewer]);
-    hasUpvoted = true;
-  }
-
-  const [cntRows] = await interactionPool.query<any[]>('SELECT COUNT(*) AS cnt FROM work_upvotes WHERE work_id = ?', [work.id]);
-  const upvotes = Number(cntRows[0]?.cnt || 0);
-  const trendingScore = calcTrendingScore(upvotes, work.rating, work.comments.length, new Date(work.createdAt));
-
-  await syncWorkScoreToRedis({ id: work.id, category: work.category, trendingScore });
-  await invalidateWorksCache();
-
-  res.json({ success: true, data: { id: work.id, upvotes, hasUpvoted, trendingScore } });
+// Interaction Service Proxy
+app.post('/api/v1/works/:id/upvote', rateLimit('works-upvote', 30, 60), verifyAuth(false), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/upvote`);
 });
 
-app.post('/api/v1/works/:id/comments', rateLimit('works-comment', 20, 60), verifyAuth(false), async (req, res) => {
-  const viewer = req.user?.id || req.ip || 'anon';
-  const allWorks = await fetchWorkItemsFromDb(viewer);
-  const work = allWorks.find((w) => w.id === req.params.id || w.slug === req.params.id);
-  if (!work) {
-    res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
-    return;
-  }
+app.post('/api/v1/works/:id/rating', rateLimit('works-rating', 30, 60), verifyAuth(true), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/rating`);
+});
 
-  const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
-  const authorName =
-    req.user?.name ||
-    (typeof req.body?.authorName === 'string' && req.body.authorName.trim() ? req.body.authorName.trim() : 'Pengunjung');
+app.post('/api/v1/works/:id/comments', rateLimit('works-comment', 20, 60), verifyAuth(false), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/comments`);
+});
 
-  if (body.length < 3) {
-    res.status(400).json({ success: false, error: { code: 'INVALID_COMMENT', message: 'Komentar minimal 3 karakter.' } });
-    return;
-  }
+app.post('/api/v1/works/:id/bookmark', rateLimit('works-bookmark', 30, 60), verifyAuth(true), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/bookmark`);
+});
 
-  const commentId = randomUUID();
-  const now = new Date();
-  await interactionPool.query(
-    'INSERT INTO work_comments (id, work_id, author_id, author_name, body, status, created_at) VALUES (?, ?, ?, ?, ?, \'visible\', ?)',
-    [commentId, work.id, req.user?.id || randomUUID(), authorName, body, now],
-  );
-
-  const trendingScore = calcTrendingScore(work.upvotes, work.rating, work.comments.length + 1, new Date(work.createdAt));
-  await syncWorkScoreToRedis({ id: work.id, category: work.category, trendingScore });
-  await invalidateWorksCache();
-
-  res.status(201).json({ success: true, data: { id: commentId, authorName, body, createdAt: now.toISOString() } });
+app.post('/api/v1/works/:id/report', rateLimit('works-report', 15, 60), verifyAuth(false), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/report`);
 });
 
 async function bootstrap() {

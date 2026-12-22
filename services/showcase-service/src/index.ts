@@ -1,6 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import mysql from 'mysql2/promise';
 import { Redis } from 'ioredis';
+import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import {
   CATEGORY_LIST,
@@ -42,6 +43,14 @@ const redis = new Redis({
   port: Number(process.env.REDIS_PORT || 6379),
   password: process.env.REDIS_PASSWORD || undefined,
   maxRetriesPerRequest: 3,
+});
+
+const eventQueue = new Queue('portofa-moderation', {
+  connection: {
+    host: process.env.REDIS_HOST || '127.0.0.1',
+    port: Number(process.env.REDIS_PORT || 6379),
+    password: process.env.REDIS_PASSWORD || undefined,
+  },
 });
 
 redis.on('error', (err: Error) => {
@@ -92,6 +101,16 @@ async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
   const [commentRows] = await interactionPool.query<mysql.RowDataPacket[]>(
     `SELECT id, work_id, author_name, body, created_at FROM work_comments WHERE status = 'visible' ORDER BY created_at DESC`,
   );
+  const [ratingRows] = await interactionPool.query<mysql.RowDataPacket[]>(
+    `SELECT work_id, AVG(score) AS avg_s, COUNT(*) AS cnt,
+            MAX(CASE WHEN user_id = ? THEN score ELSE 0 END) AS viewer_score
+     FROM work_ratings GROUP BY work_id`,
+    [viewerKey],
+  );
+  const [bookmarkRows] = await interactionPool.query<mysql.RowDataPacket[]>(
+    `SELECT work_id FROM work_bookmarks WHERE user_id = ?`,
+    [viewerKey],
+  );
 
   const devlogsMap = new Map<string, DevlogItem[]>();
   for (const r of devlogRows) {
@@ -128,6 +147,18 @@ async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
     commentsMap.set(k, arr);
   }
 
+  const ratingsMap = new Map<string, { avg: number; count: number; userRating?: number }>();
+  for (const r of ratingRows) {
+    const us = Number(r.viewer_score || 0);
+    ratingsMap.set(String(r.work_id), {
+      avg: Number(Number(r.avg_s || 4.8).toFixed(1)),
+      count: Number(r.cnt || 0),
+      userRating: us > 0 ? us : undefined,
+    });
+  }
+
+  const bookmarkedSet = new Set(bookmarkRows.map((r) => String(r.work_id)));
+
   return workRows.map((row) => {
     const id = String(row.id);
     const category = String(row.category) as WorkCategory;
@@ -136,8 +167,8 @@ async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
     const devlogs = devlogsMap.get(id) || [];
     const comments = commentsMap.get(id) || [];
     const vote = upvotesMap.get(id) || { count: 0, hasUpvoted: false };
-    const rating = 4.8;
-    const trendingScore = calcTrendingScore(vote.count, rating, comments.length, createdAtDate);
+    const rInfo = ratingsMap.get(id) || { avg: 4.8, count: 0, userRating: undefined };
+    const trendingScore = calcTrendingScore(vote.count, rInfo.avg, comments.length, createdAtDate);
 
     return {
       id,
@@ -157,10 +188,13 @@ async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
       tags: parseJson<string[]>(row.tags, []),
       metadata: parseJson<Record<string, string | number | boolean | string[]>>(row.metadata, {}),
       upvotes: vote.count,
-      rating,
+      rating: rInfo.avg,
+      ratingCount: rInfo.count,
+      userRating: rInfo.userRating,
       views: 0,
       trendingScore,
       hasUpvoted: vote.hasUpvoted,
+      hasBookmarked: bookmarkedSet.has(id),
       devlogs,
       comments,
       createdAt: createdAtDate.toISOString(),
@@ -191,21 +225,25 @@ app.get('/works', async (req: Request, res: Response) => {
   const category = typeof req.query.category === 'string' ? req.query.category : 'all';
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
   const sort = typeof req.query.sort === 'string' ? req.query.sort : 'trending';
+  const bookmarked = req.query.bookmarked === 'true';
   const viewer = String(req.headers['x-user-id'] || req.ip || 'anon');
   const cacheKey = `portofa:cache:works:${category}:${sort}:${q || '_'}`;
 
-  try {
-    const cached = await redis.get(cacheKey);
-    if (cached) {
-      const parsed = JSON.parse(cached) as WorkItem[];
-      res.json({ success: true, data: parsed, meta: { total: parsed.length, cache: 'HIT', source: 'redis' } });
-      return;
+  if (!bookmarked) {
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as WorkItem[];
+        res.json({ success: true, data: parsed, meta: { total: parsed.length, cache: 'HIT', source: 'redis' } });
+        return;
+      }
+    } catch {
+      // Fallback to MySQL
     }
-  } catch {
-    // Fallback to MySQL
   }
 
   let list = await fetchWorks(viewer);
+  if (bookmarked) list = list.filter((w) => w.hasBookmarked);
   if (category && category !== 'all') list = list.filter((w) => w.category === category);
   if (q) {
     list = list.filter(
@@ -382,17 +420,13 @@ app.delete('/works/:id', async (req: Request, res: Response) => {
 
   await showcasePool.query('DELETE FROM works WHERE id = ?', [workId]);
   await Promise.all([
-    interactionPool.query('DELETE FROM work_upvotes WHERE work_id = ?', [workId]),
-    interactionPool.query('DELETE FROM work_comments WHERE work_id = ?', [workId]),
-    redis.zrem('portofa:ranking:trending:all', workId),
-    redis.zrem(`portofa:ranking:trending:${category}`, workId),
+    eventQueue.add(
+      'work.deleted',
+      { workId, category, coverImageUrl: coverUrl },
+      { removeOnComplete: 50, removeOnFail: 20 },
+    ),
     invalidateWorksCache(),
   ]);
-
-  if (coverUrl.startsWith('/uploads/')) {
-    const filename = coverUrl.replace('/uploads/', '');
-    fetch(`${MEDIA_SERVICE_URL}/internal/media/${encodeURIComponent(filename)}`, { method: 'DELETE' }).catch(() => {});
-  }
 
   res.json({ success: true, data: { deletedId: workId } });
 });

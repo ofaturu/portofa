@@ -133,6 +133,68 @@ services:
     networks:
       - portofa_net
 
+  ranking-service:
+    build:
+      context: .
+      dockerfile: services/ranking-service/Dockerfile
+    container_name: portofa-ranking-service
+    restart: unless-stopped
+    mem_limit: 160m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4005
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
+      DB_SHOWCASE_PASSWORD: ${DB_SHOWCASE_PASSWORD}
+      DB_INTERACTION_USER: ${DB_INTERACTION_USER}
+      DB_INTERACTION_PASSWORD: ${DB_INTERACTION_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - portofa_net
+
+  interaction-service:
+    build:
+      context: .
+      dockerfile: services/interaction-service/Dockerfile
+    container_name: portofa-interaction-service
+    restart: unless-stopped
+    mem_limit: 192m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4004
+      RANKING_SERVICE_URL: http://ranking-service:4005
+      MEDIA_SERVICE_URL: http://media-service:4003
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
+      DB_SHOWCASE_PASSWORD: ${DB_SHOWCASE_PASSWORD}
+      DB_INTERACTION_USER: ${DB_INTERACTION_USER}
+      DB_INTERACTION_PASSWORD: ${DB_INTERACTION_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ranking-service:
+        condition: service_started
+    networks:
+      - portofa_net
+
   api-gateway:
     build:
       context: .
@@ -153,6 +215,8 @@ services:
       AUTH_SERVICE_URL: http://auth-service:4001
       SHOWCASE_SERVICE_URL: http://showcase-service:4002
       MEDIA_SERVICE_URL: http://media-service:4003
+      INTERACTION_SERVICE_URL: http://interaction-service:4004
+      RANKING_SERVICE_URL: http://ranking-service:4005
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       DB_AUTH_USER: ${DB_AUTH_USER}
@@ -174,6 +238,10 @@ services:
       showcase-service:
         condition: service_started
       media-service:
+        condition: service_started
+      interaction-service:
+        condition: service_started
+      ranking-service:
         condition: service_started
     networks:
       - portofa_net
