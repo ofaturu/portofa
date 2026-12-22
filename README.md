@@ -1,6 +1,6 @@
 # Portofa
 
-**Digital Creative Showcase & Community Hub** — *"Showcase Works, Share the Process."*
+**Digital Creative Showcase & Community Hub** *"Showcase Works, Share the Process."*
 
 Portofa adalah platform pamer karya kreatif lintas 5 bidang (**Game Indie**, **UI/UX & Desain Grafis**, **Ilustrasi / 3D / Pixel Art**, **Fotografi**, dan **Web / Software / IoT**) yang dilengkapi catatan proses (*devlog*), kompresi gambar WebP otomatis, antrean moderasi asinkron, dan *leaderboard trending* berbasis Redis Sorted Set.
 
