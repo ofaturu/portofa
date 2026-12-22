@@ -33,6 +33,7 @@ const devlogVersion = ref('');
 const devlogContent = ref('');
 const submittingDevlog = ref(false);
 const deleting = ref(false);
+const confirmDelete = ref(false);
 const ratingBusy = ref(false);
 const bookmarkBusy = ref(false);
 const showReport = ref(false);
@@ -206,10 +207,22 @@ async function submitReport() {
             <span v-for="t in work.tags" :key="t" class="tag mono">#{{ t }}</span>
           </div>
           <div v-if="work.externalUrl || work.repoUrl" class="links">
-            <a v-if="work.externalUrl" :href="work.externalUrl" target="_blank" class="btn btn-primary">
+            <a
+              v-if="work.externalUrl"
+              :href="work.externalUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary"
+            >
               Buka Demo / Prototype ↗
             </a>
-            <a v-if="work.repoUrl" :href="work.repoUrl" target="_blank" class="btn btn-secondary">
+            <a
+              v-if="work.repoUrl"
+              :href="work.repoUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary"
+            >
               Source Code ↗
             </a>
           </div>
@@ -352,15 +365,27 @@ async function submitReport() {
             <pre class="mono">{{ JSON.stringify(work.metadata, null, 2) }}</pre>
           </div>
 
-          <button
-            v-if="isOwner"
-            type="button"
-            class="btn btn-secondary delete-btn"
-            :disabled="deleting"
-            @click="deleteWork"
-          >
-            {{ deleting ? 'Menghapus...' : 'Hapus Karya' }}
-          </button>
+          <template v-if="isOwner">
+            <button
+              v-if="!confirmDelete"
+              type="button"
+              class="btn btn-secondary delete-btn"
+              @click="confirmDelete = true"
+            >
+              Hapus Karya
+            </button>
+            <div v-else class="confirm-row">
+              <button
+                type="button"
+                class="btn btn-secondary delete-btn"
+                :disabled="deleting"
+                @click="deleteWork"
+              >
+                {{ deleting ? 'Menghapus...' : 'Yakin Hapus' }}
+              </button>
+              <button type="button" class="btn btn-secondary" @click="confirmDelete = false">Batal</button>
+            </div>
+          </template>
 
           <button type="button" class="report-toggle" @click="showReport = !showReport">
             {{ showReport ? 'Tutup Form Laporan' : 'Laporkan Karya' }}
@@ -440,6 +465,12 @@ async function submitReport() {
 .delete-btn {
   width: 100%;
   color: #fca5a5;
+}
+
+.confirm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-sm);
 }
 
 .rating-box {

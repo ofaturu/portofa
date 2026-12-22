@@ -113,7 +113,13 @@ app.get('/health', async (_req, res) => {
   }
 });
 
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
+
 app.post('/internal/recalc/:workId', async (req: Request, res: Response) => {
+  if (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
   const result = await recalcWorkScore(String(req.params.workId));
   if (!result) {
     res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });

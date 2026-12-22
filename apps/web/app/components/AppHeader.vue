@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const apiBase = useApiBase();
 const apiOnline = ref<boolean | null>(null);
+const mobileMenuOpen = ref(false);
 const { user, fetchMe, logout } = useAuth();
 
 onMounted(async () => {
@@ -49,8 +50,24 @@ async function onLogout() {
           <NuxtLink to="/login" class="btn btn-secondary cta-sm">Masuk</NuxtLink>
           <NuxtLink to="/submit" class="btn btn-primary cta-sm">Publikasikan</NuxtLink>
         </template>
+        <button
+          type="button"
+          class="btn btn-secondary menu-toggle"
+          :aria-expanded="mobileMenuOpen"
+          aria-label="Toggle menu navigasi"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+        >
+          {{ mobileMenuOpen ? 'Tutup' : 'Menu' }}
+        </button>
       </div>
     </div>
+
+    <nav v-if="mobileMenuOpen" class="mobile-drawer" aria-label="Menu mobile">
+      <NuxtLink to="/" class="mobile-link" @click="mobileMenuOpen = false">Explore</NuxtLink>
+      <a href="/#trending" class="mobile-link" @click="mobileMenuOpen = false">Trending</a>
+      <NuxtLink v-if="user" to="/saved" class="mobile-link" @click="mobileMenuOpen = false">Koleksi</NuxtLink>
+      <NuxtLink to="/admin" class="mobile-link" @click="mobileMenuOpen = false">Console BE</NuxtLink>
+    </nav>
   </header>
 </template>
 
@@ -139,11 +156,11 @@ async function onLogout() {
 }
 
 .status-pill.offline {
-  color: var(--accent);
+  color: #fca5a5;
 }
 
 .status-pill.offline .status-dot {
-  background: var(--accent);
+  background: #ef4444;
 }
 
 .user-badge {
@@ -158,13 +175,42 @@ async function onLogout() {
   font-size: 13px;
 }
 
+.menu-toggle,
+.mobile-drawer {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .nav,
   .status-pill,
   .user-badge {
     display: none;
   }
+  .menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 0 var(--s-md);
+    font-size: 13px;
+  }
+  .mobile-drawer {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-bottom: 1px solid var(--hairline);
+    padding: var(--s-sm) var(--s-xl) var(--s-lg);
+    gap: var(--s-xs);
+  }
+  .mobile-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--heading);
+    font-size: 14px;
+    border-bottom: 1px solid var(--hairline);
+  }
   .cta-sm {
     min-height: 44px;
+    padding: 0 var(--s-md);
   }
 }
 </style>

@@ -16,7 +16,11 @@ const authPool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 } as mysql.PoolOptions);
 
-const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'portofa_dev_access_secret';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
+if (!ACCESS_SECRET) {
+  throw new Error('[api-gateway][admin] JWT_ACCESS_SECRET wajib diisi di production.');
+}
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
 const COOKIE_SAME_SITE = (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax';
 

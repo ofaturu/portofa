@@ -95,6 +95,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 4002
       MEDIA_SERVICE_URL: http://media-service:4003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       DB_AUTH_USER: ${DB_AUTH_USER}
@@ -128,6 +129,7 @@ services:
       PORT: 4003
       UPLOAD_DIR: /data/uploads
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-8}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
     volumes:
       - portofa_uploads:/data/uploads
     networks:
@@ -145,6 +147,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 4005
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}
@@ -176,6 +179,7 @@ services:
       PORT: 4004
       RANKING_SERVICE_URL: http://ranking-service:4005
       MEDIA_SERVICE_URL: http://media-service:4003
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       DB_SHOWCASE_USER: ${DB_SHOWCASE_USER}

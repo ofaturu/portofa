@@ -10,8 +10,12 @@ import type { AuthLoginPayload, AuthRegisterPayload, AuthUser, UserRole } from '
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
 
-const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'portofa_dev_access_secret';
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'portofa_dev_refresh_secret';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
+const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (IS_PROD ? '' : 'portofa_dev_refresh_secret');
+if (!ACCESS_SECRET || !REFRESH_SECRET) {
+  throw new Error('[auth-service] JWT_ACCESS_SECRET dan JWT_REFRESH_SECRET wajib diisi di production.');
+}
 const ACCESS_EXPIRES = process.env.JWT_ACCESS_EXPIRES || '15m';
 const REFRESH_EXPIRES = process.env.JWT_REFRESH_EXPIRES || '7d';
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';

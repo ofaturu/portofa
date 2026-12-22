@@ -226,10 +226,11 @@ app.get('/works', async (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
   const sort = typeof req.query.sort === 'string' ? req.query.sort : 'trending';
   const bookmarked = req.query.bookmarked === 'true';
-  const viewer = String(req.headers['x-user-id'] || req.ip || 'anon');
+  const authUserId = String(req.headers['x-user-id'] || '');
+  const viewer = authUserId || req.ip || 'anon';
   const cacheKey = `portofa:cache:works:${category}:${sort}:${q || '_'}`;
 
-  if (!bookmarked) {
+  if (!bookmarked && !authUserId) {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
@@ -262,10 +263,12 @@ app.get('/works', async (req: Request, res: Response) => {
     list.sort((a, b) => b.trendingScore - a.trendingScore);
   }
 
-  try {
-    await redis.set(cacheKey, JSON.stringify(list), 'EX', 60);
-  } catch {
-    // Ignore cache write error
+  if (!bookmarked && !authUserId) {
+    try {
+      await redis.set(cacheKey, JSON.stringify(list), 'EX', 60);
+    } catch {
+      // Ignore cache write error
+    }
   }
 
   res.json({ success: true, data: list, meta: { total: list.length, cache: 'MISS', source: 'mysql' } });
@@ -311,6 +314,26 @@ app.post('/works', async (req: Request, res: Response) => {
   const tags = Array.isArray(payload.tags) ? payload.tags.filter(Boolean).slice(0, 8) : [];
   const metadata = payload.metadata || {};
 
+  const safeHttpUrl = (raw?: string): string | null => {
+    const val = raw?.trim();
+    if (!val) return null;
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  if (payload.externalUrl?.trim() && !safeHttpUrl(payload.externalUrl)) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_URL', message: 'Link demo harus diawali http:// atau https://.' } });
+    return;
+  }
+  if (payload.repoUrl?.trim() && !safeHttpUrl(payload.repoUrl)) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_URL', message: 'Link repository harus diawali http:// atau https://.' } });
+    return;
+  }
+
   await showcasePool.query(
     `INSERT INTO works (id, slug, author_id, author_name, category, title, summary, description, tags, metadata, external_url, repo_url, cover_image_url, status, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`,
@@ -325,8 +348,8 @@ app.post('/works', async (req: Request, res: Response) => {
       payload.description?.trim() || payload.summary.trim(),
       JSON.stringify(tags),
       JSON.stringify(metadata),
-      payload.externalUrl?.trim() || null,
-      payload.repoUrl?.trim() || null,
+      safeHttpUrl(payload.externalUrl),
+      safeHttpUrl(payload.repoUrl),
       payload.coverImageUrl?.trim() || null,
       now,
     ],

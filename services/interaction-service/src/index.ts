@@ -8,6 +8,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 4004);
 const RANKING_SERVICE_URL = process.env.RANKING_SERVICE_URL || 'http://ranking-service:4005';
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 const interactionPool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -82,6 +83,7 @@ const moderationWorker = new Worker(
         const filename = coverImageUrl.replace('/uploads/', '');
         await fetch(`${MEDIA_SERVICE_URL}/internal/media/${encodeURIComponent(filename)}`, {
           method: 'DELETE',
+          headers: INTERNAL_TOKEN ? { 'x-internal-token': INTERNAL_TOKEN } : undefined,
         }).catch(() => {});
       }
       return { cleaned: workId };
@@ -114,6 +116,7 @@ async function notifyRankingRecalc(workId: string): Promise<number> {
   try {
     const res = await fetch(`${RANKING_SERVICE_URL}/internal/recalc/${encodeURIComponent(workId)}`, {
       method: 'POST',
+      headers: INTERNAL_TOKEN ? { 'x-internal-token': INTERNAL_TOKEN } : undefined,
       signal: AbortSignal.timeout(2500),
     });
     if (res.ok) {

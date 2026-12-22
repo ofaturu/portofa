@@ -10,7 +10,11 @@ import { createAdminRouter } from './admin.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
-const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'portofa_dev_access_secret';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
+if (!ACCESS_SECRET) {
+  throw new Error('[api-gateway] JWT_ACCESS_SECRET wajib diisi di production.');
+}
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://auth-service:4001';
 const SHOWCASE_SERVICE_URL = process.env.SHOWCASE_SERVICE_URL || 'http://showcase-service:4002';
@@ -27,8 +31,10 @@ app.use(
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         callback(null, true);
-      } else {
+      } else if (!IS_PROD && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
         callback(null, true);
+      } else {
+        callback(new Error('Origin tidak diizinkan oleh CORS.'));
       }
     },
     credentials: true,
@@ -162,8 +168,10 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
   }
 }
 
-// Swagger UI Backend Docs (/api/v1/docs)
-app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSiteTitle: 'Portofa API Docs' }));
+// Swagger UI Backend Docs (/api/v1/docs) — bisa dimatikan dengan ENABLE_SWAGGER=false
+if (process.env.ENABLE_SWAGGER !== 'false') {
+  app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSiteTitle: 'Portofa API Docs' }));
+}
 
 // Backend Admin Console API (/api/v1/admin/*)
 app.use(

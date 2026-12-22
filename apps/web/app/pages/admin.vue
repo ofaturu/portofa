@@ -19,6 +19,7 @@ const overview = ref<{
 const works = ref<any[]>([]);
 const users = ref<any[]>([]);
 const comments = ref<any[]>([]);
+const confirmWorkId = ref<string | null>(null);
 
 async function loadConsole() {
   loading.value = true;
@@ -79,6 +80,7 @@ async function updateWork(work: any) {
 
 async function removeWork(id: string) {
   await $fetch(`${apiBase}/admin/works/${id}`, { method: 'DELETE', credentials: 'include' });
+  confirmWorkId.value = null;
   noticeMsg.value = 'Karya dihapus dari MySQL dan Redis.';
   await loadConsole();
 }
@@ -241,7 +243,18 @@ async function flushCache() {
               </td>
               <td class="row-actions">
                 <button type="button" class="btn btn-secondary btn-xs" @click="updateWork(w)">Simpan</button>
-                <button type="button" class="btn btn-secondary btn-xs danger" @click="removeWork(w.id)">Hapus</button>
+                <button
+                  v-if="confirmWorkId !== w.id"
+                  type="button"
+                  class="btn btn-secondary btn-xs danger"
+                  @click="confirmWorkId = w.id"
+                >
+                  Hapus
+                </button>
+                <template v-else>
+                  <button type="button" class="btn btn-secondary btn-xs danger" @click="removeWork(w.id)">Yakin</button>
+                  <button type="button" class="btn btn-secondary btn-xs" @click="confirmWorkId = null">Batal</button>
+                </template>
               </td>
             </tr>
           </tbody>

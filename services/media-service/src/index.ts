@@ -124,7 +124,13 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
   }
 });
 
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
+
 app.delete('/internal/media/:filename', async (req: Request, res: Response) => {
+  if (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
   const safeName = path.basename(String(req.params.filename || ''));
   if (!safeName.endsWith('.webp')) {
     res.status(400).json({ success: false, error: { code: 'INVALID_FILENAME', message: 'Nama file tidak valid.' } });
