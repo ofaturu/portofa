@@ -20,7 +20,7 @@ export const CATEGORY_LIST: CategoryMeta[] = [
   { slug: 'ui-ux-design', label: 'UI/UX & Desain Grafis', shortLabel: 'UI/UX', accent: '#2E8B75' },
   { slug: 'illustration-3d', label: 'Ilustrasi / 3D / Pixel Art', shortLabel: '3D / Art', accent: '#38BDF8' },
   { slug: 'photography', label: 'Fotografi', shortLabel: 'Foto', accent: '#F59E0B' },
-  { slug: 'web-software-iot', label: 'Web / Software / IoT', shortLabel: 'Web / IoT', accent: '#10B981' },
+  { slug: 'web-software-iot', label: 'Web / Software / IoT', shortLabel: 'Web / IoT', accent: '#10b981ea' },
 ];
 
 export type UserRole = 'creator' | 'player' | 'admin';

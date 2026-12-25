@@ -1,8 +1,8 @@
 # Portofa
 
-**Digital Creative Showcase & Community Hub** *"Showcase Works, Share the Process."*
+**Digital Creative Showcase & Community Hub** _"Showcase Works, Share the Process."_
 
-Portofa adalah platform pamer karya kreatif lintas 5 bidang (**Game Indie**, **UI/UX & Desain Grafis**, **Ilustrasi / 3D / Pixel Art**, **Fotografi**, dan **Web / Software / IoT**) yang dilengkapi catatan proses (*devlog*), kompresi gambar WebP otomatis, antrean moderasi asinkron, dan *leaderboard trending* berbasis Redis Sorted Set.
+Portofa adalah sebuah platform pamer karya kreatif lintas 5 bidang (**Game Indie**, **UI/UX & Desain Grafis**, **Ilustrasi / 3D / Pixel Art**, **Fotografi**, dan **Web / Software / IoT**) yang dilengkapi catatan proses (_devlog_), kompresi gambar WebP otomatis, antrean moderasi asinkron, dan _leaderboard trending_ berbasis Redis Sorted Set.
 
 ---
 
@@ -39,9 +39,9 @@ flowchart LR
   - `api-gateway` (`:4000`): Verifikasi JWT terpusat, rate limit Redis (`429` + `Retry-After`), proxy layanan, Swagger UI (`/api/v1/docs`), dan Admin Console API (`/api/v1/admin/*`).
   - `auth-service` (`:4001`): Registrasi, login (`bcryptjs`), JWT Access + Refresh cookie `HttpOnly`, token rotation, dan Redis token blacklist.
   - `showcase-service` (`:4002`): CRUD karya lintas 5 kategori (`metadata JSON`), devlog pemilik karya, cache-aside Redis, dan trigger event `work.deleted`.
-  - `media-service` (`:4003`): Validasi *magic bytes* (PNG/JPEG/WebP), proteksi *image bomb*, konversi **Sharp** ke WebP + thumbnail, serta otomatis *strip* EXIF GPS.
+  - `media-service` (`:4003`): Validasi _magic bytes_ (PNG/JPEG/WebP), proteksi _image bomb_, konversi **Sharp** ke WebP + thumbnail, serta otomatis _strip_ EXIF GPS.
   - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1–5`, komentar, bookmark, laporan konten, serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
-  - `ranking-service` (`:4005`): Skor *time-decay* di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
+  - `ranking-service` (`:4005`): Skor _time-decay_ di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
 - **`packages/shared/`** — Tipe data TypeScript terpusat (`@portofa/shared`).
 - **`infra/`** — Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), dan skrip [backup.sh](infra/scripts/backup.sh).
 - **`docs/`** — Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), spesifikasi OpenAPI, koleksi API, dan skrip benchmark Redis.
