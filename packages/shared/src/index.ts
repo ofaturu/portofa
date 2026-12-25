@@ -32,6 +32,7 @@ export interface AuthUser {
   role: UserRole;
   bio?: string;
   portfolioUrl?: string;
+  avatarUrl?: string;
   createdAt?: string;
 }
 

@@ -89,6 +89,9 @@ async function ensureProfileColumns() {
   try {
     await pool.query('ALTER TABLE users ADD COLUMN portfolio_url VARCHAR(300) NULL');
   } catch {}
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) NULL');
+  } catch {}
   profileColsReady = true;
 }
 
@@ -246,7 +249,7 @@ app.get('/me', async (req: Request, res: Response) => {
 
     await ensureProfileColumns();
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, name, email, role, bio, portfolio_url, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, created_at FROM users WHERE id = ? LIMIT 1',
       [claims.sub],
     );
     if (rows.length === 0) {
@@ -264,6 +267,7 @@ app.get('/me', async (req: Request, res: Response) => {
         role: String(row.role) as UserRole,
         bio: row.bio ? String(row.bio) : undefined,
         portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
+        avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
         createdAt: new Date(row.created_at).toISOString(),
       },
     });
@@ -286,6 +290,8 @@ app.patch('/me', async (req: Request, res: Response) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 320) : '';
     const rawUrl = typeof req.body?.portfolioUrl === 'string' ? req.body.portfolioUrl.trim() : '';
+    const hasAvatarField = Object.prototype.hasOwnProperty.call(req.body || {}, 'avatarUrl');
+    const rawAvatar = typeof req.body?.avatarUrl === 'string' ? req.body.avatarUrl.trim() : '';
     if (name.length < 2) {
       res.status(400).json({ success: false, error: { code: 'INVALID_NAME', message: 'Nama minimal 2 karakter.' } });
       return;
@@ -302,14 +308,37 @@ app.patch('/me', async (req: Request, res: Response) => {
         return;
       }
     }
-    await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ? WHERE id = ?', [
-      name,
-      bio || null,
-      portfolioUrl,
-      claims.sub,
-    ]);
+
+    let nextAvatarUrl: string | null | undefined;
+    if (hasAvatarField) {
+      if (!rawAvatar) {
+        nextAvatarUrl = null;
+      } else if (/^\/uploads\/[a-zA-Z0-9_-]+(_thumb)?\.webp$/.test(rawAvatar)) {
+        nextAvatarUrl = rawAvatar;
+      } else {
+        res.status(400).json({ success: false, error: { code: 'INVALID_AVATAR', message: 'Path foto profil tidak valid.' } });
+        return;
+      }
+    }
+
+    if (hasAvatarField) {
+      await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ?, avatar_url = ? WHERE id = ?', [
+        name,
+        bio || null,
+        portfolioUrl,
+        nextAvatarUrl ?? null,
+        claims.sub,
+      ]);
+    } else {
+      await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ? WHERE id = ?', [
+        name,
+        bio || null,
+        portfolioUrl,
+        claims.sub,
+      ]);
+    }
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, name, email, role, bio, portfolio_url, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, created_at FROM users WHERE id = ? LIMIT 1',
       [claims.sub],
     );
     const row = rows[0]!;
@@ -322,6 +351,7 @@ app.patch('/me', async (req: Request, res: Response) => {
         role: String(row.role) as UserRole,
         bio: row.bio ? String(row.bio) : undefined,
         portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
+        avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
         createdAt: new Date(row.created_at).toISOString(),
       },
     });

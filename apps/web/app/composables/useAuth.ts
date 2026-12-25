@@ -52,7 +52,7 @@ export function useAuth() {
     }
   }
 
-  async function updateProfile(payload: { name: string; bio?: string; portfolioUrl?: string }) {
+  async function updateProfile(payload: { name: string; bio?: string; portfolioUrl?: string; avatarUrl?: string | null }) {
     const res = await $fetch<ApiResponse<AuthUser>>(`${apiBase}/auth/me`, {
       method: 'PATCH',
       body: payload,

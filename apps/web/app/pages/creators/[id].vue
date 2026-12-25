@@ -10,7 +10,7 @@ const { data, pending, error } = await useAsyncData(
   () =>
     $fetch<
       ApiResponse<{
-        profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string };
+        profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string; avatarUrl?: string };
         works: WorkItem[];
       }>
     >(`${apiBase}/creators/${encodeURIComponent(creatorId.value)}`),
@@ -37,7 +37,8 @@ useHead(() => ({
     <template v-else>
       <section class="card profile-head">
         <div class="profile-id">
-          <div class="avatar-lg">{{ profile.name.slice(0, 2).toUpperCase() }}</div>
+          <img v-if="profile.avatarUrl" :src="profile.avatarUrl" :alt="profile.name" class="avatar-lg avatar-img" />
+          <div v-else class="avatar-lg">{{ profile.name.slice(0, 2).toUpperCase() }}</div>
           <div class="profile-meta">
             <div class="name-row">
               <h1>{{ profile.name }}</h1>
@@ -108,6 +109,9 @@ useHead(() => ({
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+.avatar-img {
+  object-fit: cover;
 }
 .profile-meta {
   display: flex;

@@ -289,7 +289,7 @@ app.get('/api/v1/creators/:id', async (req, res) => {
       (w) => String(w.authorId || '') === key || String(w.authorName || '').toLowerCase() === key.toLowerCase(),
     );
 
-    let profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string } | null = null;
+    let profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string; avatarUrl?: string } | null = null;
     const mysqlMod = await import('mysql2/promise');
     const authPool = mysqlMod.createPool({
       host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -302,7 +302,7 @@ app.get('/api/v1/creators/:id', async (req, res) => {
     } as any);
     try {
       const [uRows] = await authPool.query<any[]>(
-        'SELECT id, name, role, bio, portfolio_url FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
+        'SELECT id, name, role, bio, portfolio_url, avatar_url FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
         [key, key],
       );
       if (uRows.length > 0) {
@@ -313,6 +313,7 @@ app.get('/api/v1/creators/:id', async (req, res) => {
           role: String(u.role),
           bio: u.bio ? String(u.bio) : undefined,
           portfolioUrl: u.portfolio_url ? String(u.portfolio_url) : undefined,
+          avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
         };
       }
     } catch {
@@ -359,7 +360,9 @@ app.post('/api/v1/media/upload', rateLimit('media-upload', 15, 60), verifyAuth(t
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     }
     const bodyBuf = Buffer.concat(chunks);
-    const upstream = await fetch(`${MEDIA_SERVICE_URL}/upload`, {
+    const queryIdx = req.originalUrl.indexOf('?');
+    const queryStr = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
+    const upstream = await fetch(`${MEDIA_SERVICE_URL}/upload${queryStr}`, {
       method: 'POST',
       headers: {
         'content-type': req.headers['content-type'] || 'application/octet-stream',

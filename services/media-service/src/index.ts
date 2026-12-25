@@ -67,6 +67,14 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
     return;
   }
 
+  if (req.query.purpose === 'avatar' && req.file.size > 1024 * 1024) {
+    res.status(413).json({
+      success: false,
+      error: { code: 'AVATAR_TOO_LARGE', message: 'Ukuran foto profil maksimal 1 MB.' },
+    });
+    return;
+  }
+
   const kind = detectImageMagicBytes(req.file.buffer);
   if (!kind) {
     res.status(400).json({

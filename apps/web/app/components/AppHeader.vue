@@ -98,7 +98,8 @@ async function onSwitchAccount() {
               @click="profileOpen = !profileOpen; menuOpen = false"
             >
               <span v-if="inquiryCount > 0" class="notif-dot mono">{{ inquiryCount }}</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <img v-if="user.avatarUrl" :src="user.avatarUrl" :alt="user.name" class="header-avatar" />
+              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7" />
                 <path
                   d="M5 19.5C5.8 16.2 8.6 14.5 12 14.5C15.4 14.5 18.2 16.2 19 19.5"
@@ -285,6 +286,13 @@ async function onSwitchAccount() {
   display: inline-grid;
   place-items: center;
   transition: background-color 0.18s ease, transform 0.15s var(--ease-fluid);
+}
+
+.header-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-full);
+  object-fit: cover;
 }
 
 .icon-btn:hover {
