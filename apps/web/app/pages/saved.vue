@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ApiResponse, WorkItem } from '@portofa/shared';
 
+useHead({ title: 'Koleksi Tersimpan | Portofa' });
 const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
 const works = ref<WorkItem[]>([]);

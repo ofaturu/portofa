@@ -16,6 +16,9 @@ const { data: res, error, refresh } = await useAsyncData(`work-${slug.value}`, (
 );
 
 const work = computed(() => res.value?.data);
+useHead({
+  title: computed(() => (work.value ? `${work.value.title} | Portofa` : 'Detail Karya | Portofa')),
+});
 const isOwner = computed(
   () => Boolean(user.value && work.value && (user.value.id === work.value.authorId || user.value.role === 'admin')),
 );
@@ -23,14 +26,7 @@ const categoryInfo = computed(() =>
   CATEGORY_LIST.find((c) => c.slug === work.value?.category),
 );
 
-const commentAuthor = ref('');
-const commentBody = ref('');
 const submittingComment = ref(false);
-const upvoting = ref(false);
-
-const devlogTitle = ref('');
-const devlogVersion = ref('');
-const devlogContent = ref('');
 const submittingDevlog = ref(false);
 const deleting = ref(false);
 const confirmDelete = ref(false);
@@ -41,58 +37,40 @@ const reportReason = ref('');
 const reportStatus = ref('');
 const interactionError = ref('');
 
-async function toggleUpvote() {
-  if (!work.value || upvoting.value) return;
-  upvoting.value = true;
-  try {
-    const out = await $fetch<
-      ApiResponse<{ upvotes: number; hasUpvoted: boolean; trendingScore: number }>
-    >(`${apiBase}/works/${work.value.id}/upvote`, { method: 'POST', credentials: 'include' });
-    if (out.success) {
-      work.value.upvotes = out.data.upvotes;
-      work.value.hasUpvoted = out.data.hasUpvoted;
-      work.value.trendingScore = out.data.trendingScore;
-    }
-  } finally {
-    upvoting.value = false;
-  }
+function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendingScore: number }) {
+  if (!work.value) return;
+  work.value.upvotes = payload.upvotes;
+  work.value.hasUpvoted = payload.hasUpvoted;
+  work.value.trendingScore = payload.trendingScore;
 }
 
-async function submitComment() {
-  if (!work.value || commentBody.value.trim().length < 3 || submittingComment.value) return;
+async function submitComment(payload: { authorName?: string; body: string }) {
+  if (!work.value || payload.body.trim().length < 3 || submittingComment.value) return;
   submittingComment.value = true;
   try {
     await $fetch(`${apiBase}/works/${work.value.id}/comments`, {
       method: 'POST',
       credentials: 'include',
       body: {
-        authorName: commentAuthor.value.trim() || 'Pengunjung',
-        body: commentBody.value.trim(),
+        authorName: payload.authorName || 'Pengunjung',
+        body: payload.body.trim(),
       },
     });
-    commentBody.value = '';
     await refresh();
   } finally {
     submittingComment.value = false;
   }
 }
 
-async function submitDevlog() {
-  if (!work.value || devlogTitle.value.trim().length < 3 || devlogContent.value.trim().length < 5) return;
+async function submitDevlog(payload: { title: string; versionTag?: string; content: string }) {
+  if (!work.value || payload.title.length < 3 || payload.content.length < 5) return;
   submittingDevlog.value = true;
   try {
     await $fetch(`${apiBase}/works/${work.value.id}/devlogs`, {
       method: 'POST',
       credentials: 'include',
-      body: {
-        title: devlogTitle.value.trim(),
-        versionTag: devlogVersion.value.trim() || undefined,
-        content: devlogContent.value.trim(),
-      },
+      body: payload,
     });
-    devlogTitle.value = '';
-    devlogVersion.value = '';
-    devlogContent.value = '';
     await refresh();
   } finally {
     submittingDevlog.value = false;
@@ -228,68 +206,16 @@ async function submitReport() {
           </div>
         </section>
 
-        <section class="card section">
-          <h2>Process Log / Devlog ({{ work.devlogs.length }})</h2>
-          <form v-if="isOwner" class="comment-form" @submit.prevent="submitDevlog">
-            <div class="devlog-inputs">
-              <input v-model="devlogTitle" type="text" placeholder="Judul devlog..." class="input" required />
-              <input v-model="devlogVersion" type="text" placeholder="Versi (mis. v0.2.0)" class="input" />
-            </div>
-            <textarea
-              v-model="devlogContent"
-              rows="2"
-              placeholder="Catat progres pengerjaan atau perubahan terbaru..."
-              class="input"
-              required
-            />
-            <div>
-              <button type="submit" class="btn btn-secondary" :disabled="submittingDevlog">
-                {{ submittingDevlog ? 'Menambah...' : 'Tambah Devlog' }}
-              </button>
-            </div>
-          </form>
-          <div v-if="work.devlogs.length" class="devlogs">
-            <div v-for="log in work.devlogs" :key="log.id" class="devlog-item">
-              <div class="devlog-head">
-                <strong>{{ log.title }}</strong>
-                <span v-if="log.versionTag" class="mono ver tnum">{{ log.versionTag }}</span>
-              </div>
-              <p>{{ log.content }}</p>
-            </div>
-          </div>
-          <p v-else class="muted">Belum ada catatan devlog.</p>
-        </section>
-
-        <section class="card section">
-          <h2>Komentar &amp; Kritik ({{ work.comments.length }})</h2>
-          <form class="comment-form" @submit.prevent="submitComment">
-            <input
-              v-model="commentAuthor"
-              type="text"
-              placeholder="Nama kamu (opsional)"
-              class="input"
-            />
-            <textarea
-              v-model="commentBody"
-              rows="3"
-              placeholder="Tulis masukan membangun untuk kreator..."
-              class="input"
-              required
-            />
-            <div>
-              <button type="submit" class="btn btn-primary" :disabled="submittingComment">
-                {{ submittingComment ? 'Mengirim...' : 'Kirim Komentar' }}
-              </button>
-            </div>
-          </form>
-
-          <div v-if="work.comments.length" class="comments">
-            <div v-for="c in work.comments" :key="c.id" class="comment-item">
-              <strong>{{ c.authorName }}</strong>
-              <p>{{ c.body }}</p>
-            </div>
-          </div>
-        </section>
+        <DevlogArticle
+          :devlogs="work.devlogs"
+          :comments="work.comments"
+          :is-owner="isOwner"
+          :user-name="user?.name"
+          :submitting-devlog="submittingDevlog"
+          :submitting-comment="submittingComment"
+          @add-devlog="submitDevlog"
+          @add-comment="submitComment"
+        />
       </article>
 
       <aside class="side-col">
@@ -302,14 +228,12 @@ async function submitReport() {
             </div>
           </div>
 
-          <button
-            class="btn upvote-btn tnum"
-            :class="work.hasUpvoted ? 'btn-highlight' : 'btn-primary'"
-            :disabled="upvoting"
-            @click="toggleUpvote"
-          >
-            ▲ {{ work.hasUpvoted ? 'Di-upvote' : 'Upvote Karya' }} ({{ work.upvotes }})
-          </button>
+          <UpvoteButton
+            :work-id="work.id"
+            :upvotes="work.upvotes"
+            :has-upvoted="work.hasUpvoted"
+            @updated="onUpvoteUpdated"
+          />
 
           <button
             type="button"
@@ -360,12 +284,12 @@ async function submitReport() {
 
           <hr class="divider" />
 
-          <div class="metadata">
-            <h3>Metadata Teknis</h3>
-            <pre class="mono">{{ JSON.stringify(work.metadata, null, 2) }}</pre>
-          </div>
+          <ExifMetaPanel :category="work.category" :metadata="work.metadata" />
+
+          <PlaytestSessionCard :category="work.category" :work-title="work.title" />
 
           <template v-if="isOwner">
+            <NuxtLink to="/my-works" class="btn btn-secondary upvote-btn">Edit Karya</NuxtLink>
             <button
               v-if="!confirmDelete"
               type="button"
@@ -387,7 +311,9 @@ async function submitReport() {
             </div>
           </template>
 
-          <button type="button" class="report-toggle" @click="showReport = !showReport">
+          <hr class="divider" />
+
+          <button type="button" class="btn btn-secondary upvote-btn report-toggle" @click="showReport = !showReport">
             {{ showReport ? 'Tutup Form Laporan' : 'Laporkan Karya' }}
           </button>
 
@@ -464,7 +390,7 @@ async function submitReport() {
 
 .delete-btn {
   width: 100%;
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .confirm-row {
@@ -502,7 +428,7 @@ async function submitReport() {
 
 .inter-err {
   font-size: 12px;
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .inter-ok {
@@ -694,14 +620,27 @@ async function submitReport() {
   gap: var(--s-sm);
 }
 
-.metadata pre {
-  font-size: 12px;
-  padding: var(--s-md);
-  border-radius: var(--r-md);
+.meta-kv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+}
+
+.meta-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-md);
+  padding: var(--s-xs) var(--s-sm);
+  border-radius: var(--r-sm);
   background: var(--bg);
   box-shadow: var(--elev-low);
-  overflow-x: auto;
-  color: var(--text);
+}
+
+.meta-kv-row dd {
+  color: var(--heading);
+  text-align: right;
+  word-break: break-word;
 }
 
 .empty {
@@ -713,6 +652,9 @@ async function submitReport() {
 @media (max-width: 860px) {
   .detail-layout {
     grid-template-columns: 1fr;
+  }
+  .side-col {
+    order: -1;
   }
   .sticky {
     position: static;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CATEGORY_LIST, type ApiResponse } from '@portofa/shared';
 
+useHead({ title: 'Backend Console | Portofa' });
 const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
 
@@ -368,7 +369,7 @@ async function flushCache() {
 .alert.error {
   background: rgba(239, 68, 68, 0.1);
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 .alert.ok {
   background: rgba(0, 112, 243, 0.12);
@@ -433,7 +434,7 @@ async function flushCache() {
 }
 .status-tag.down,
 .status-tag.error {
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 .stats-grid {
   display: grid;
@@ -489,7 +490,7 @@ async function flushCache() {
   font-size: 12px;
 }
 .danger {
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 .redis-head {
   display: flex;

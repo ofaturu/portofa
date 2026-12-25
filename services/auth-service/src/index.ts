@@ -140,14 +140,14 @@ app.post('/login', async (req: Request, res: Response) => {
     [email],
   );
   if (rows.length === 0) {
-    res.status(401).json({ success: false, error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah.' } });
+    res.status(401).json({ success: false, error: { code: 'EMAIL_NOT_FOUND', message: 'Email belum terdaftar.' } });
     return;
   }
 
   const row = rows[0]!;
   const valid = await bcrypt.compare(password, String(row.password_hash));
   if (!valid) {
-    res.status(401).json({ success: false, error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password salah.' } });
+    res.status(401).json({ success: false, error: { code: 'WRONG_PASSWORD', message: 'Password yang dimasukkan salah.' } });
     return;
   }
 

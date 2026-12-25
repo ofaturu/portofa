@@ -226,11 +226,12 @@ app.get('/works', async (req: Request, res: Response) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
   const sort = typeof req.query.sort === 'string' ? req.query.sort : 'trending';
   const bookmarked = req.query.bookmarked === 'true';
+  const mine = req.query.mine === 'true';
   const authUserId = String(req.headers['x-user-id'] || '');
   const viewer = authUserId || req.ip || 'anon';
   const cacheKey = `portofa:cache:works:${category}:${sort}:${q || '_'}`;
 
-  if (!bookmarked && !authUserId) {
+  if (!bookmarked && !mine && !authUserId) {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
@@ -245,6 +246,7 @@ app.get('/works', async (req: Request, res: Response) => {
 
   let list = await fetchWorks(viewer);
   if (bookmarked) list = list.filter((w) => w.hasBookmarked);
+  if (mine) list = authUserId ? list.filter((w) => w.authorId === authUserId) : [];
   if (category && category !== 'all') list = list.filter((w) => w.category === category);
   if (q) {
     list = list.filter(
@@ -263,7 +265,7 @@ app.get('/works', async (req: Request, res: Response) => {
     list.sort((a, b) => b.trendingScore - a.trendingScore);
   }
 
-  if (!bookmarked && !authUserId) {
+  if (!bookmarked && !mine && !authUserId) {
     try {
       await redis.set(cacheKey, JSON.stringify(list), 'EX', 60);
     } catch {
@@ -376,6 +378,63 @@ app.post('/works', async (req: Request, res: Response) => {
 
   const created = (await fetchWorks(authorId)).find((w) => w.id === workId);
   res.status(201).json({ success: true, data: created });
+});
+
+app.patch('/works/:id', async (req: Request, res: Response) => {
+  const userId = String(req.headers['x-user-id'] || '');
+  const userRole = String(req.headers['x-user-role'] || '');
+  const [rows] = await showcasePool.query<mysql.RowDataPacket[]>(
+    'SELECT id, author_id FROM works WHERE id = ? OR slug = ? LIMIT 1',
+    [req.params.id, req.params.id],
+  );
+  if (rows.length === 0) {
+    res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
+    return;
+  }
+
+  const work = rows[0]!;
+  if (userId !== String(work.author_id) && userRole !== 'admin') {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Hanya pemilik karya yang dapat mengubah karya ini.' } });
+    return;
+  }
+
+  const { title, summary, description, category } = req.body as {
+    title?: string;
+    summary?: string;
+    description?: string;
+    category?: WorkCategory;
+  };
+
+  const updates: string[] = [];
+  const values: any[] = [];
+  if (typeof title === 'string' && title.trim().length >= 3) {
+    updates.push('title = ?');
+    values.push(title.trim());
+  }
+  if (typeof summary === 'string' && summary.trim().length >= 10) {
+    updates.push('summary = ?');
+    values.push(summary.trim());
+  }
+  if (typeof description === 'string' && description.trim().length >= 3) {
+    updates.push('description = ?');
+    values.push(description.trim());
+  }
+  if (category && WORK_CATEGORIES.includes(category)) {
+    updates.push('category = ?');
+    values.push(category);
+  }
+
+  if (updates.length === 0) {
+    res.status(400).json({ success: false, error: { code: 'NO_CHANGES', message: 'Tidak ada perubahan yang valid.' } });
+    return;
+  }
+
+  values.push(String(work.id));
+  await showcasePool.query(`UPDATE works SET ${updates.join(', ')} WHERE id = ?`, values);
+  await invalidateWorksCache();
+
+  const updated = (await fetchWorks(userId)).find((w) => w.id === String(work.id));
+  res.json({ success: true, data: updated });
 });
 
 app.post('/works/:id/devlogs', async (req: Request, res: Response) => {

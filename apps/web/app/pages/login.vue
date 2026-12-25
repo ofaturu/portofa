@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Masuk | Portofa' });
 const { login } = useAuth();
 const router = useRouter();
 
@@ -6,15 +7,37 @@ const email = ref('');
 const password = ref('');
 const submitting = ref(false);
 const errorMsg = ref('');
+const errorField = ref<'email' | 'password' | null>(null);
+
+watch(email, () => {
+  if (errorField.value === 'email') {
+    errorField.value = null;
+    errorMsg.value = '';
+  }
+});
+
+watch(password, () => {
+  if (errorField.value === 'password') {
+    errorField.value = null;
+    errorMsg.value = '';
+  }
+});
 
 async function onSubmit() {
   errorMsg.value = '';
+  errorField.value = null;
   submitting.value = true;
   try {
     await login({ email: email.value.trim(), password: password.value });
     await router.push('/');
   } catch (err: any) {
+    const code = err?.data?.error?.code;
     errorMsg.value = err?.data?.error?.message || 'Gagal masuk. Periksa email dan password.';
+    if (code === 'EMAIL_NOT_FOUND') {
+      errorField.value = 'email';
+    } else if (code === 'WRONG_PASSWORD') {
+      errorField.value = 'password';
+    }
   } finally {
     submitting.value = false;
   }
@@ -32,12 +55,30 @@ async function onSubmit() {
       <form class="form" @submit.prevent="onSubmit">
         <label for="login-email">
           <span>Email</span>
-          <input id="login-email" v-model="email" type="email" class="input" placeholder="nama@email.com" required />
+          <input
+            id="login-email"
+            v-model="email"
+            type="email"
+            class="input"
+            :class="{ 'input-error': errorField === 'email' }"
+            placeholder="nama@email.com"
+            required
+          />
+          <span v-if="errorField === 'email'" class="field-hint">Email ini belum terdaftar di Portofa.</span>
         </label>
 
         <label for="login-password">
           <span>Password</span>
-          <input id="login-password" v-model="password" type="password" class="input" placeholder="Minimal 6 karakter" required />
+          <input
+            id="login-password"
+            v-model="password"
+            type="password"
+            class="input"
+            :class="{ 'input-error': errorField === 'password' }"
+            placeholder="Minimal 6 karakter"
+            required
+          />
+          <span v-if="errorField === 'password'" class="field-hint">Password tidak cocok dengan akun ini.</span>
         </label>
 
         <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting">
@@ -76,7 +117,7 @@ async function onSubmit() {
   border-radius: var(--r-md);
   background: rgba(239, 68, 68, 0.1);
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  color: var(--danger-text);
   margin-bottom: var(--s-lg);
   font-size: 13px;
 }
@@ -91,6 +132,13 @@ label {
   gap: var(--s-xs);
   color: var(--heading);
   font-size: 13px;
+}
+.input-error {
+  box-shadow: 0 0 0 1.5px rgba(239, 68, 68, 0.75);
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--danger-text);
 }
 .submit-btn {
   width: 100%;

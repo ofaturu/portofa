@@ -1,3 +1,24 @@
+<script setup lang="ts">
+const apiBase = useApiBase();
+const apiOnline = ref<boolean | null>(null);
+const { user } = useAuth();
+const isAdmin = computed(() => user.value?.role === 'admin');
+
+watch(
+  isAdmin,
+  async (admin) => {
+    if (!admin) return;
+    try {
+      const res = await $fetch<{ success: boolean }>(`${apiBase}/health`);
+      apiOnline.value = Boolean(res?.success);
+    } catch {
+      apiOnline.value = false;
+    }
+  },
+  { immediate: true },
+);
+</script>
+
 <template>
   <div class="shell">
     <AppHeader />
@@ -12,10 +33,14 @@
           <span class="brand-sep" aria-hidden="true">:</span>
           <span>Ruang Pamer Karya, Proses, &amp; Apresiasi Kreatif.</span>
         </div>
-        <div class="footer-links">
+        <div v-if="isAdmin" class="footer-links">
+          <span class="status-badge mono" :class="{ online: apiOnline === true, offline: apiOnline === false }" role="status">
+            <span class="status-dot" aria-hidden="true" />
+            {{ apiOnline === true ? 'API aktif' : apiOnline === false ? 'API tidak aktif' : 'Memeriksa...' }}
+          </span>
           <NuxtLink to="/admin" class="mono footer-tag">Console BE</NuxtLink>
           <a href="/api/v1/docs" target="_blank" rel="noopener noreferrer" class="mono footer-tag">
-            API Docs (Swagger)
+            API Docs (Scalar)
           </a>
         </div>
       </div>
@@ -32,6 +57,7 @@
 
 .main-content {
   flex: 1;
+  padding-bottom: var(--s-4xl);
 }
 
 .footer {
@@ -67,6 +93,38 @@
   display: flex;
   align-items: center;
   gap: var(--s-lg);
+  flex-wrap: wrap;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-xs);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--text-muted);
+}
+
+.status-badge.online {
+  color: var(--blue);
+}
+
+.status-badge.online .status-dot {
+  background: var(--blue);
+}
+
+.status-badge.offline {
+  color: var(--danger-text);
+}
+
+.status-badge.offline .status-dot {
+  background: var(--danger-text);
 }
 
 .footer-tag {

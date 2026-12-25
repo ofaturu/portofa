@@ -17,6 +17,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      htmlAttrs: { lang: 'id', 'data-theme': 'dark' },
       title: 'Portofa — Showcase Works, Share the Process',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -25,12 +26,18 @@ export default defineNuxtConfig({
           content: 'Ruang pamer karya, proses kreatif, dan apresiasi komunitas lintas 5 bidang.',
         },
       ],
+      script: [
+        {
+          innerHTML:
+            "(function(){try{var t=localStorage.getItem('portofa-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();",
+        },
+      ],
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         {
           rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;600&family=Geist+Mono:wght@400;500&display=swap',
+          href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap',
         },
       ],
     },

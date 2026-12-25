@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
-import swaggerUi from 'swagger-ui-express';
+import { apiReference } from '@scalar/express-api-reference';
 import { CATEGORY_LIST, type ApiResponse, type UserRole } from '@portofa/shared';
 import { redis, seedDatabaseIfEmpty, showcasePool } from './db.js';
 import { openApiSpec } from './swagger.js';
@@ -168,9 +168,30 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
   }
 }
 
-// Swagger UI Backend Docs (/api/v1/docs) — bisa dimatikan dengan ENABLE_SWAGGER=false
+// Scalar Dark Mode API Docs (/api/v1/docs & /docs) — bisa dimatikan dengan ENABLE_SWAGGER=false
 if (process.env.ENABLE_SWAGGER !== 'false') {
-  app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec, { customSiteTitle: 'Portofa API Docs' }));
+  app.get('/api/v1/openapi.json', (_req, res) => {
+    res.json(openApiSpec);
+  });
+  const scalarHandler = apiReference({
+    url: '/api/v1/openapi.json',
+    theme: 'default',
+    darkMode: true,
+    customCss: `
+      :root, .dark-mode {
+        --scalar-background-1: #0F172A;
+        --scalar-background-2: #1E293B;
+        --scalar-background-3: #263348;
+        --scalar-color-1: #F8FAFC;
+        --scalar-color-2: #CBD5E1;
+        --scalar-color-3: #94A3B8;
+        --scalar-color-accent: #FE6601;
+        --scalar-border-color: rgba(148, 163, 184, 0.18);
+      }
+    `,
+  });
+  app.use('/api/v1/docs', scalarHandler);
+  app.use('/docs', scalarHandler);
 }
 
 // Backend Admin Console API (/api/v1/admin/*)
@@ -283,6 +304,10 @@ app.get('/api/v1/works/:slug', rateLimit('work-detail', 120, 60), verifyAuth(fal
 
 app.post('/api/v1/works', rateLimit('works-write', 15, 60), verifyAuth(true), (req, res) => {
   void proxyJson(req, res, SHOWCASE_SERVICE_URL, '/works');
+});
+
+app.patch('/api/v1/works/:id', rateLimit('works-write', 20, 60), verifyAuth(true), (req, res) => {
+  void proxyJson(req, res, SHOWCASE_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}`);
 });
 
 app.post('/api/v1/works/:id/devlogs', rateLimit('works-write', 20, 60), verifyAuth(true), (req, res) => {

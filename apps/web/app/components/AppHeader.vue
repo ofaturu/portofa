@@ -1,20 +1,15 @@
 <script setup lang="ts">
-const apiBase = useApiBase();
-const apiOnline = ref<boolean | null>(null);
 const mobileMenuOpen = ref(false);
 const { user, fetchMe, logout } = useAuth();
+const { theme, initTheme, toggleTheme } = useTheme();
 
-onMounted(async () => {
+onMounted(() => {
+  initTheme();
   void fetchMe();
-  try {
-    const res = await $fetch<{ success: boolean }>(`${apiBase}/health`);
-    apiOnline.value = Boolean(res?.success);
-  } catch {
-    apiOnline.value = false;
-  }
 });
 
 async function onLogout() {
+  mobileMenuOpen.value = false;
   await logout();
   await navigateTo('/');
 }
@@ -31,23 +26,28 @@ async function onLogout() {
         <nav class="nav" aria-label="Navigasi utama">
           <NuxtLink to="/" class="nav-link">Explore</NuxtLink>
           <a href="/#trending" class="nav-link">Trending</a>
+          <NuxtLink v-if="user" to="/my-works" class="nav-link">Karya Saya</NuxtLink>
           <NuxtLink v-if="user" to="/saved" class="nav-link">Koleksi</NuxtLink>
-          <NuxtLink to="/admin" class="nav-link">Console BE</NuxtLink>
+          <NuxtLink v-if="user?.role === 'admin'" to="/admin" class="nav-link">Console BE</NuxtLink>
         </nav>
       </div>
 
       <div class="right">
-        <span class="status-pill mono" :class="{ online: apiOnline === true, offline: apiOnline === false }" role="status">
-          <span class="status-dot" aria-hidden="true" />
-          {{ apiOnline === true ? 'API aktif' : apiOnline === false ? 'API tidak aktif' : 'Memeriksa API...' }}
-        </span>
+        <button
+          type="button"
+          class="btn btn-secondary cta-sm theme-toggle desktop-only"
+          :aria-label="theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
+          @click="toggleTheme($event)"
+        >
+          {{ theme === 'dark' ? 'Mode Terang' : 'Mode Gelap' }}
+        </button>
         <template v-if="user">
           <span class="user-badge mono">{{ user.name }}</span>
-          <button type="button" class="btn btn-secondary cta-sm" @click="onLogout">Keluar</button>
+          <button type="button" class="btn btn-secondary cta-sm desktop-only" @click="onLogout">Keluar</button>
           <NuxtLink to="/submit" class="btn btn-primary cta-sm">Publikasikan</NuxtLink>
         </template>
         <template v-else>
-          <NuxtLink to="/login" class="btn btn-secondary cta-sm">Masuk</NuxtLink>
+          <NuxtLink to="/login" class="btn btn-secondary cta-sm desktop-only">Masuk</NuxtLink>
           <NuxtLink to="/submit" class="btn btn-primary cta-sm">Publikasikan</NuxtLink>
         </template>
         <button
@@ -65,8 +65,22 @@ async function onLogout() {
     <nav v-if="mobileMenuOpen" class="mobile-drawer" aria-label="Menu mobile">
       <NuxtLink to="/" class="mobile-link" @click="mobileMenuOpen = false">Explore</NuxtLink>
       <a href="/#trending" class="mobile-link" @click="mobileMenuOpen = false">Trending</a>
+      <NuxtLink v-if="user" to="/my-works" class="mobile-link" @click="mobileMenuOpen = false">Karya Saya</NuxtLink>
       <NuxtLink v-if="user" to="/saved" class="mobile-link" @click="mobileMenuOpen = false">Koleksi</NuxtLink>
-      <NuxtLink to="/admin" class="mobile-link" @click="mobileMenuOpen = false">Console BE</NuxtLink>
+      <NuxtLink v-if="user?.role === 'admin'" to="/admin" class="mobile-link" @click="mobileMenuOpen = false">
+        Console BE
+      </NuxtLink>
+      <NuxtLink v-if="!user" to="/login" class="mobile-link" @click="mobileMenuOpen = false">Masuk / Daftar</NuxtLink>
+      <button v-else type="button" class="mobile-link mobile-theme-btn" @click="onLogout">
+        Keluar ({{ user.name }})
+      </button>
+      <button
+        type="button"
+        class="mobile-link mobile-theme-btn"
+        @click="toggleTheme($event); mobileMenuOpen = false"
+      >
+        {{ theme === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap' }}
+      </button>
     </nav>
   </header>
 </template>
@@ -77,7 +91,7 @@ async function onLogout() {
   top: 0;
   z-index: 50;
   height: 64px;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--header-bg);
   backdrop-filter: blur(12px);
   box-shadow: var(--elev-med);
 }
@@ -116,16 +130,21 @@ async function onLogout() {
 }
 
 .nav-link {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
-  color: var(--text);
-  padding: var(--s-xs) var(--s-sm);
-  border-radius: var(--r-md);
-  transition: color 0.15s ease;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  transition: color 0.18s ease, background-color 0.18s ease;
 }
 
-.nav-link:hover {
+.nav-link:hover,
+.nav-link.router-link-active {
   color: var(--heading);
+}
+
+.nav-link.router-link-active {
+  background: var(--surface-soft);
 }
 
 .status-pill {
@@ -156,11 +175,26 @@ async function onLogout() {
 }
 
 .status-pill.offline {
-  color: #fca5a5;
+  color: var(--danger-text);
 }
 
 .status-pill.offline .status-dot {
-  background: #ef4444;
+  background: var(--danger-text);
+}
+
+.theme-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--blue);
+  flex-shrink: 0;
+}
+
+.mobile-theme-btn {
+  background: none;
+  border: 0;
+  text-align: left;
+  width: 100%;
 }
 
 .user-badge {
@@ -182,7 +216,7 @@ async function onLogout() {
 
 @media (max-width: 640px) {
   .nav,
-  .status-pill,
+  .desktop-only,
   .user-badge {
     display: none;
   }

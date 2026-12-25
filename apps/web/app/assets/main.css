@@ -1,43 +1,109 @@
-:root {
-  /* Palette: vercel.com dark theme */
-  --primary: #0074cc;
-  --accent: #7a5a08;
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-hover: #141414;
-  --text: #a1a1a1;
-  --text-muted: #8a8a8a;
-  --heading: #ededed;
-  --border: #666666;
-  --hairline: rgba(255, 255, 255, 0.145);
-  --blue: #0070f3;
+:root,
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0d11;
+  --surface: #13161c;
+  --surface-hover: #1a1e26;
+  --surface-soft: rgba(255, 255, 255, 0.05);
+  --primary: #0f766e;
+  --primary-hover: #14b8a6;
+  --accent: #f97316;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+  --heading: #f3f4f6;
+  --text: #b4bcc8;
+  --text-muted: #848d9b;
+  --border: #2a303c;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --blue: #2dd4bf;
+  --btn-primary-bg: #f3f4f6;
+  --btn-primary-fg: #0b0d11;
+  --header-bg: rgba(11, 13, 17, 0.78);
+  --art-a: #151922;
+  --art-b: #1b2230;
+  --art-stroke: rgba(255, 255, 255, 0.1);
+  --danger-text: #fca5a5;
 
   /* Typography */
-  --font-sans: 'Geist', 'GeistSans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Radius scale */
-  --r-sm: 2px;
-  --r-md: 6px;
-  --r-lg: 10px;
-  --r-xl: 16px;
+  /* Fluid Radius Scale */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
   --r-full: 9999px;
 
-  /* Spacing scale */
+  /* Spacing Scale */
   --s-2xs: 2px;
   --s-xs: 6px;
   --s-sm: 8px;
   --s-md: 12px;
   --s-lg: 16px;
-  --s-xl: 20px;
+  --s-xl: 22px;
   --s-2xl: 40px;
-  --s-3xl: 44px;
+  --s-3xl: 48px;
   --s-4xl: 80px;
 
-  /* Elevation */
-  --elev-low: rgb(46, 46, 46) 0px 0px 0px 1px;
-  --elev-med: rgba(255, 255, 255, 0.14) 0px 1px 0px 0px;
-  --elev-high: rgba(255, 255, 255, 0.145) 0px 0px 0px 1px, rgba(0, 0, 0, 0.16) 0px 1px 2px 0px, rgb(0, 0, 0) 0px 0px 0px 1px;
+  /* Soft Elevation */
+  --elev-low: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --elev-med: 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  --elev-high: 0 0 0 1px rgba(255, 255, 255, 0.13), 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-hover: #f1f3f6;
+  --surface-soft: rgba(15, 23, 42, 0.045);
+  --primary: #0f766e;
+  --primary-hover: #0d9488;
+  --accent: #ea580c;
+  --accent-soft: rgba(234, 88, 12, 0.11);
+  --heading: #111827;
+  --text: #374151;
+  --text-muted: #5b6472;
+  --border: #d1d5db;
+  --hairline: rgba(15, 23, 42, 0.08);
+  --blue: #0f766e;
+  --btn-primary-bg: #111827;
+  --btn-primary-fg: #ffffff;
+  --header-bg: rgba(246, 247, 249, 0.82);
+  --art-a: #eef1f5;
+  --art-b: #e5eaf1;
+  --art-stroke: rgba(15, 23, 42, 0.08);
+  --danger-text: #b91c1c;
+  --elev-low: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --elev-med: 0 1px 0 0 rgba(15, 23, 42, 0.07);
+  --elev-high: 0 0 0 1px rgba(15, 23, 42, 0.11), 0 12px 28px -8px rgba(15, 23, 42, 0.1);
+}
+
+/* Smooth radial wipe animation (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: portofa-theme-wipe 560ms var(--ease-fluid) forwards;
+}
+
+@keyframes portofa-theme-wipe {
+  from {
+    clip-path: circle(0px at var(--wipe-x, 50%) var(--wipe-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--wipe-r, 150vmax) at var(--wipe-x, 50%) var(--wipe-y, 50%));
+  }
 }
 
 * {
@@ -51,27 +117,26 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.43;
-  font-feature-settings: 'ss11';
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.55;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
 
 ::selection {
-  background: #ededed;
-  color: #0a0a0a;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 h1,
 h2,
 h3,
 h4 {
+  font-family: var(--font-display);
   color: var(--heading);
-  font-weight: 450;
-  font-feature-settings: 'ss11';
+  font-weight: 600;
 }
 
 a {
@@ -87,7 +152,7 @@ summary {
 }
 
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--primary-hover);
   outline-offset: 2px;
 }
 
@@ -96,18 +161,17 @@ input,
 textarea,
 select {
   font-family: inherit;
-  font-feature-settings: 'ss11';
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1180px;
   margin: 0 auto;
   padding: 0 var(--s-xl);
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .tnum {
@@ -122,10 +186,10 @@ select {
 }
 
 .card {
-  background-color: var(--bg);
-  border-radius: var(--r-md);
+  background-color: var(--surface);
+  border-radius: var(--r-lg);
   box-shadow: var(--elev-low);
-  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: box-shadow 0.25s var(--ease-fluid), transform 0.25s var(--ease-fluid), background-color 0.2s ease;
 }
 
 .card:hover {
@@ -138,15 +202,18 @@ select {
   justify-content: center;
   gap: var(--s-sm);
   height: 40px;
-  padding: 0 var(--s-lg);
+  padding: 0 18px;
   border: 0;
   border-radius: var(--r-full);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.4;
   white-space: nowrap;
-  cursor: pointer;
-  transition: opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s var(--ease-fluid), opacity 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -154,31 +221,29 @@ select {
   cursor: not-allowed;
 }
 
-/* Primary filled #ededed pill button */
 .btn-primary {
-  background-color: var(--heading);
-  color: #0a0a0a;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
 }
 
 .btn-primary:hover:not(:disabled) {
   opacity: 0.9;
 }
 
-/* Secondary outlined dark pill button */
 .btn-secondary {
   background-color: var(--surface);
   color: var(--heading);
-  box-shadow: var(--elev-high);
+  box-shadow: var(--elev-low);
 }
 
 .btn-secondary:hover:not(:disabled) {
   background-color: var(--surface-hover);
+  box-shadow: var(--elev-high);
 }
 
-/* Brand highlight pill button */
 .btn-highlight {
-  background-color: var(--primary);
-  color: var(--heading);
+  background-color: var(--accent);
+  color: #ffffff;
 }
 
 .btn-highlight:hover:not(:disabled) {
@@ -190,12 +255,11 @@ select {
   color: var(--heading);
   border: 0;
   border-radius: var(--r-md);
-  padding: var(--s-sm) var(--s-md);
-  font-size: 14px;
-  font-weight: 500;
+  padding: 9px 14px;
+  font-size: 13.5px;
   box-shadow: var(--elev-low);
   outline: none;
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .input::placeholder {
@@ -203,10 +267,13 @@ select {
 }
 
 .input:focus {
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1.5px var(--primary-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {

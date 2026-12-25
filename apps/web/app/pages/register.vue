@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Daftar Akun | Portofa' });
 const { register } = useAuth();
 const router = useRouter();
 
@@ -9,8 +10,32 @@ const role = ref<'creator' | 'player'>('creator');
 const submitting = ref(false);
 const errorMsg = ref('');
 
+const passwordSteps = computed(() => {
+  const val = password.value;
+  const s1 = val.length >= 6;
+  const s2 = /[A-Z]/.test(val);
+  const s3 = /\d/.test(val) && /[^A-Za-z0-9]/.test(val);
+  return [
+    { id: 1, label: 'Minimal 6 karakter', done: s1 },
+    { id: 2, label: 'Huruf besar (A-Z)', done: s2 },
+    { id: 3, label: 'Angka & simbol (!@#)', done: s3 },
+  ];
+});
+
+const currentStepIndex = computed(() => {
+  const idx = passwordSteps.value.findIndex((s) => !s.done);
+  return idx === -1 ? 3 : idx;
+});
+
+const isPasswordValid = computed(() => passwordSteps.value.every((s) => s.done));
+
 async function onSubmit() {
   errorMsg.value = '';
+  if (!isPasswordValid.value) {
+    errorMsg.value = 'Selesaikan seluruh 3 tahap syarat password terlebih dahulu.';
+    return;
+  }
+
   submitting.value = true;
   try {
     await register({
@@ -47,20 +72,67 @@ async function onSubmit() {
           <input id="reg-email" v-model="email" type="email" class="input" placeholder="nama@email.com" required />
         </label>
 
-        <label for="reg-role">
-          <span>Peran Utama</span>
-          <select id="reg-role" v-model="role" class="input">
-            <option value="creator">Creator (unggah karya &amp; devlog)</option>
-            <option value="player">Player / Reviewer (ulas &amp; apresiasi)</option>
-          </select>
-        </label>
+        <div class="field-group">
+          <span class="field-label">Peran Utama</span>
+          <div class="role-toggle" role="radiogroup" aria-label="Pilih peran utama">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="role === 'creator'"
+              class="role-option"
+              :class="{ active: role === 'creator' }"
+              @click="role = 'creator'"
+            >
+              <span class="role-title">Creator</span>
+              <span class="role-desc">Unggah karya &amp; devlog</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="role === 'player'"
+              class="role-option"
+              :class="{ active: role === 'player' }"
+              @click="role = 'player'"
+            >
+              <span class="role-title">Player</span>
+              <span class="role-desc">Ulas &amp; apresiasi karya</span>
+            </button>
+          </div>
+        </div>
 
         <label for="reg-password">
           <span>Password</span>
-          <input id="reg-password" v-model="password" type="password" class="input" placeholder="Minimal 6 karakter" required />
+          <input
+            id="reg-password"
+            v-model="password"
+            type="password"
+            class="input"
+            placeholder="Ketik untuk memenuhi 3 tahap"
+            required
+          />
         </label>
 
-        <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting">
+        <div class="pw-steps" aria-live="polite">
+          <div class="pw-progress-track">
+            <div class="pw-progress-fill" :style="{ width: `${(passwordSteps.filter((s) => s.done).length / 3) * 100}%` }" />
+          </div>
+          <div class="pw-step-list">
+            <div
+              v-for="(step, idx) in passwordSteps"
+              :key="step.id"
+              class="pw-step"
+              :class="{
+                done: step.done,
+                active: !step.done && idx === currentStepIndex,
+              }"
+            >
+              <span class="step-num mono tnum">{{ step.done ? '✓' : step.id }}</span>
+              <span class="step-text">{{ step.label }}</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting || !isPasswordValid">
           {{ submitting ? 'Mendaftar...' : 'Buat Akun' }}
         </button>
       </form>
@@ -74,7 +146,7 @@ async function onSubmit() {
 
 <style scoped>
 .auth-wrap {
-  max-width: 440px;
+  max-width: 460px;
   padding-top: var(--s-2xl);
 }
 .auth-card {
@@ -96,7 +168,7 @@ async function onSubmit() {
   border-radius: var(--r-md);
   background: rgba(239, 68, 68, 0.1);
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  color: var(--danger-text);
   margin-bottom: var(--s-lg);
   font-size: 13px;
 }
@@ -105,12 +177,110 @@ async function onSubmit() {
   flex-direction: column;
   gap: var(--s-lg);
 }
-label {
+label,
+.field-group {
   display: flex;
   flex-direction: column;
   gap: var(--s-xs);
   color: var(--heading);
   font-size: 13px;
+}
+.field-label {
+  font-weight: 500;
+}
+.role-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-sm);
+}
+.role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--elev-low);
+  text-align: left;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s var(--ease-fluid);
+}
+.role-option:hover {
+  background: var(--surface-hover);
+}
+.role-option.active {
+  background: var(--surface-soft);
+  color: var(--heading);
+  box-shadow: 0 0 0 1.5px var(--primary-hover);
+}
+.role-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.role-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.pw-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-sm);
+  margin-top: -6px;
+}
+.pw-progress-track {
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+.pw-progress-fill {
+  height: 100%;
+  background: var(--primary-hover);
+  border-radius: var(--r-full);
+  transition: width 0.25s var(--ease-fluid);
+}
+.pw-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pw-step {
+  display: flex;
+  align-items: center;
+  gap: var(--s-sm);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  transition: color 0.2s ease, opacity 0.2s ease;
+  opacity: 0.6;
+}
+.pw-step.active {
+  opacity: 1;
+  color: var(--heading);
+}
+.pw-step.done {
+  opacity: 1;
+  color: var(--primary-hover);
+}
+.step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-full);
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  background: var(--surface-soft);
+  color: inherit;
+  flex-shrink: 0;
+}
+.pw-step.done .step-num {
+  background: var(--primary);
+  color: #ffffff;
+}
+.pw-step.active .step-num {
+  box-shadow: 0 0 0 1px var(--primary-hover);
 }
 .submit-btn {
   width: 100%;

@@ -8,6 +8,16 @@ const props = defineProps<{
 const categoryInfo = computed(() =>
   CATEGORY_LIST.find((c) => c.slug === props.work.category),
 );
+
+const localUpvotes = ref(props.work.upvotes);
+const localScore = ref(props.work.trendingScore);
+const localUpvoted = ref(Boolean(props.work.hasUpvoted));
+
+function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendingScore: number }) {
+  localUpvotes.value = payload.upvotes;
+  localUpvoted.value = payload.hasUpvoted;
+  localScore.value = payload.trendingScore;
+}
 </script>
 
 <template>
@@ -22,12 +32,17 @@ const categoryInfo = computed(() =>
         loading="lazy"
         class="cover-img"
       />
+      <div v-else class="cover-placeholder" aria-hidden="true">
+        <span class="cover-monogram mono">{{ work.title.slice(0, 2).toUpperCase() }}</span>
+      </div>
       <span class="cat-badge mono">{{ categoryInfo?.shortLabel || work.category }}</span>
-      <span class="score-badge mono tnum">{{ work.trendingScore.toFixed(1) }}</span>
     </div>
 
     <div class="body">
-      <h3 class="title">{{ work.title }}</h3>
+      <div class="title-row">
+        <h3 class="title">{{ work.title }}</h3>
+        <span class="score-text mono tnum">{{ localScore.toFixed(1) }}</span>
+      </div>
       <p class="summary">{{ work.summary }}</p>
 
       <div class="tags">
@@ -38,9 +53,15 @@ const categoryInfo = computed(() =>
 
       <div class="meta">
         <span class="author">{{ work.authorName }}</span>
-        <div class="stats mono tnum">
-          <span>▲ {{ work.upvotes }}</span>
-          <span>★ {{ work.rating.toFixed(1) }}</span>
+        <div class="actions-right">
+          <span class="rating mono tnum">{{ work.rating.toFixed(1) }}/5</span>
+          <UpvoteButton
+            :work-id="work.id"
+            :upvotes="localUpvotes"
+            :has-upvoted="localUpvoted"
+            compact
+            @updated="onUpvoteUpdated"
+          />
         </div>
       </div>
     </div>
@@ -52,47 +73,65 @@ const categoryInfo = computed(() =>
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--r-md);
+  border-radius: var(--r-lg);
+}
+
+.work-card:hover {
+  transform: translateY(-3px);
 }
 
 .cover {
   position: relative;
-  height: 148px;
+  aspect-ratio: 16 / 9;
   padding: var(--s-md);
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  background-color: var(--surface);
+  justify-content: flex-start;
+  background: linear-gradient(135deg, var(--art-a), var(--art-b));
   border-bottom: 1px solid var(--hairline);
   overflow: hidden;
 }
 
-.cover-img {
+.cover-img,
+.cover-placeholder {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
-.cat-badge,
-.score-badge {
-  position: relative;
-  z-index: 1;
-  font-size: 13px;
-  line-height: 1;
-  padding: var(--s-xs) var(--s-sm);
-  border-radius: var(--r-full);
-  background: rgba(0, 0, 0, 0.72);
-  box-shadow: var(--elev-low);
+.cover-img {
+  object-fit: cover;
+  transition: transform 0.35s var(--ease-fluid);
+}
+
+.work-card:hover .cover-img {
+  transform: scale(1.03);
+}
+
+.cover-placeholder {
+  display: grid;
+  place-items: center;
+}
+
+.cover-monogram {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  opacity: 0.35;
 }
 
 .cat-badge {
+  position: relative;
+  z-index: 1;
+  font-size: 11.5px;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: var(--r-full);
+  background: var(--surface);
   color: var(--heading);
-}
-
-.score-badge {
-  color: var(--blue);
+  box-shadow: var(--elev-low);
 }
 
 .body {
@@ -103,18 +142,30 @@ const categoryInfo = computed(() =>
   gap: var(--s-md);
 }
 
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-sm);
+}
+
 .title {
   font-size: 16px;
-  font-weight: 450;
-  line-height: 1.3;
-  letter-spacing: -0.32px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
   color: var(--heading);
 }
 
+.score-text {
+  font-size: 12px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .summary {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.43;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -130,17 +181,18 @@ const categoryInfo = computed(() =>
 }
 
 .tag {
-  font-size: 13px;
-  color: var(--text);
-  padding: var(--s-2xs) var(--s-sm);
-  border-radius: var(--r-sm);
-  box-shadow: var(--elev-low);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 3px 9px;
+  border-radius: var(--r-full);
+  background: var(--surface-soft);
 }
 
 .meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--s-sm);
   padding-top: var(--s-md);
   border-top: 1px solid var(--hairline);
   font-size: 13px;
@@ -151,9 +203,14 @@ const categoryInfo = computed(() =>
   font-weight: 500;
 }
 
-.stats {
+.actions-right {
   display: flex;
-  gap: var(--s-md);
-  color: var(--text);
+  align-items: center;
+  gap: var(--s-sm);
+}
+
+.rating {
+  color: var(--text-muted);
+  font-size: 12px;
 }
 </style>

@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { CATEGORY_LIST } from '@portofa/shared';
+
+defineProps<{
+  selectedCategory: string;
+  searchQuery: string;
+  sortBy: 'trending' | 'latest' | 'top';
+}>();
+
+const emit = defineEmits<{
+  'update:selectedCategory': [value: string];
+  'update:searchQuery': [value: string];
+  'update:sortBy': [value: 'trending' | 'latest' | 'top'];
+  submit: [];
+}>();
+</script>
+
+<template>
+  <div class="toolbar">
+    <div class="pills" role="tablist" aria-label="Filter kategori karya">
+      <button
+        type="button"
+        role="tab"
+        class="pill"
+        :class="{ active: selectedCategory === 'all' }"
+        :aria-selected="selectedCategory === 'all'"
+        @click="emit('update:selectedCategory', 'all')"
+      >
+        Semua
+      </button>
+      <button
+        v-for="cat in CATEGORY_LIST"
+        :key="cat.slug"
+        type="button"
+        role="tab"
+        class="pill"
+        :class="{ active: selectedCategory === cat.slug }"
+        :aria-selected="selectedCategory === cat.slug"
+        @click="emit('update:selectedCategory', cat.slug)"
+      >
+        {{ cat.shortLabel }}
+      </button>
+    </div>
+
+    <form class="controls" @submit.prevent="emit('submit')">
+      <input
+        :value="searchQuery"
+        type="search"
+        placeholder="Cari judul, tag, kreator..."
+        aria-label="Cari karya"
+        class="input"
+        @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
+      />
+      <select
+        :value="sortBy"
+        aria-label="Urutkan karya"
+        class="input select"
+        @change="emit('update:sortBy', ($event.target as HTMLSelectElement).value as 'trending' | 'latest' | 'top')"
+      >
+        <option value="trending">Trending</option>
+        <option value="latest">Terbaru</option>
+        <option value="top">Upvote Terbanyak</option>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+    </form>
+  </div>
+</template>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-lg);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-xl);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-sm);
+}
+
+.pill {
+  height: 36px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s var(--ease-fluid);
+}
+
+.pill:hover {
+  color: var(--heading);
+  background: var(--surface-hover);
+}
+
+.pill.active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.controls {
+  display: flex;
+  gap: var(--s-sm);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn-sm {
+  height: 36px;
+  padding: 0 var(--s-lg);
+}
+
+.select {
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .pill,
+  .btn-sm {
+    min-height: 44px;
+  }
+}
+</style>

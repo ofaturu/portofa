@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { CATEGORY_LIST, type ApiResponse, type WorkItem } from '@portofa/shared';
+import { type ApiResponse, type WorkItem } from '@portofa/shared';
 
 const apiBase = useApiBase();
 const selectedCategory = ref<string>('all');
 const searchQuery = ref<string>('');
 const sortBy = ref<'trending' | 'latest' | 'top'>('trending');
+
+useHead({ title: 'Explore Karya | Portofa' });
 
 const { data: worksRes, pending, error, refresh } = await useAsyncData(
   'portofa-works',
@@ -27,10 +29,26 @@ const { data: trendingRes } = await useAsyncData('portofa-trending', () =>
 
 const works = computed(() => worksRes.value?.data || []);
 const trending = computed(() => trendingRes.value?.data || []);
+const spotlight = computed(() => trending.value[0] || works.value[0] || null);
 
 function onSearchSubmit() {
   refresh();
 }
+
+function resetFilters() {
+  selectedCategory.value = 'all';
+  searchQuery.value = '';
+  sortBy.value = 'trending';
+  refresh();
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+watch(searchQuery, () => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    refresh();
+  }, 350);
+});
 </script>
 
 <template>
@@ -43,68 +61,65 @@ function onSearchSubmit() {
           diskusi terbuka, dan peringkat trending real-time.
         </p>
         <div class="hero-actions">
-          <NuxtLink to="/submit" class="btn btn-primary">Publikasikan Karya</NuxtLink>
-          <a href="#explore" class="btn btn-secondary">Jelajahi Karya</a>
+          <a href="#explore" class="btn btn-primary">Jelajahi Karya</a>
+          <NuxtLink to="/submit" class="btn btn-secondary">Publikasikan Karya</NuxtLink>
         </div>
       </div>
 
-      <aside id="trending" class="leaderboard card">
-        <div class="lb-head">
-          <h2>Trending Saat Ini</h2>
-          <span class="mono lb-sub">time-decay</span>
-        </div>
-        <hr class="divider" />
-        <ol v-if="trending.length" class="lb-list">
-          <li v-for="(item, idx) in trending" :key="item.id">
-            <NuxtLink :to="`/works/${item.slug}`" class="lb-item">
-              <span class="lb-rank mono tnum">0{{ idx + 1 }}</span>
-              <span class="lb-title">{{ item.title }}</span>
-              <span class="lb-score mono tnum">{{ item.trendingScore }}</span>
-            </NuxtLink>
-          </li>
-        </ol>
-        <p v-else class="lb-empty">Menunggu koneksi backend Express...</p>
-      </aside>
+      <div class="hero-right">
+        <NuxtLink v-if="spotlight" :to="`/works/${spotlight.slug}`" class="spotlight card">
+          <div class="spotlight-art">
+            <img
+              v-if="spotlight.coverImageUrl"
+              :src="spotlight.coverImageUrl"
+              :alt="spotlight.title"
+              width="640"
+              height="360"
+              fetchpriority="high"
+              class="spotlight-img"
+            />
+            <div v-else class="spotlight-placeholder" aria-hidden="true">
+              <span class="spotlight-monogram mono">{{ spotlight.title.slice(0, 2).toUpperCase() }}</span>
+            </div>
+          </div>
+          <div class="spotlight-body">
+            <div>
+              <span class="mono spotlight-tag">Unggulan #1</span>
+              <h2 class="spotlight-title">{{ spotlight.title }}</h2>
+            </div>
+            <span class="lb-score mono tnum">{{ spotlight.trendingScore }}</span>
+          </div>
+        </NuxtLink>
+
+        <aside id="trending" class="leaderboard card">
+          <div class="lb-head">
+            <h2>Trending Saat Ini (Top 3)</h2>
+            <span class="mono lb-sub">time-decay</span>
+          </div>
+          <hr class="divider" />
+          <ol v-if="trending.length" class="lb-list">
+            <li v-for="(item, idx) in trending.slice(0, 3)" :key="item.id">
+              <NuxtLink :to="`/works/${item.slug}`" class="lb-item">
+                <span class="lb-rank mono tnum">0{{ idx + 1 }}</span>
+                <span class="lb-title">{{ item.title }}</span>
+                <span class="lb-score mono tnum">{{ item.trendingScore }}</span>
+              </NuxtLink>
+            </li>
+          </ol>
+          <p v-else class="lb-empty">Belum ada karya trending.</p>
+        </aside>
+      </div>
     </section>
 
     <hr class="divider" />
 
     <section id="explore" class="explore">
-      <div class="toolbar">
-        <div class="pills">
-          <button
-            class="pill"
-            :class="{ active: selectedCategory === 'all' }"
-            @click="selectedCategory = 'all'"
-          >
-            Semua
-          </button>
-          <button
-            v-for="cat in CATEGORY_LIST"
-            :key="cat.slug"
-            class="pill"
-            :class="{ active: selectedCategory === cat.slug }"
-            @click="selectedCategory = cat.slug"
-          >
-            {{ cat.shortLabel }}
-          </button>
-        </div>
-
-        <form class="controls" @submit.prevent="onSearchSubmit">
-          <input
-            v-model="searchQuery"
-            type="search"
-            placeholder="Cari judul, tag, kreator..."
-            class="input"
-          />
-          <select v-model="sortBy" class="input select">
-            <option value="trending">Trending</option>
-            <option value="latest">Terbaru</option>
-            <option value="top">Upvote Terbanyak</option>
-          </select>
-          <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
-        </form>
-      </div>
+      <CategoryTabs
+        v-model:selected-category="selectedCategory"
+        v-model:search-query="searchQuery"
+        v-model:sort-by="sortBy"
+        @submit="onSearchSubmit"
+      />
 
       <div v-if="error" class="card empty-state">
         <h3>Backend API belum aktif</h3>
@@ -120,6 +135,7 @@ function onSearchSubmit() {
       <div v-else-if="works.length === 0" class="card empty-state">
         <h3>Belum ada karya yang cocok</h3>
         <p>Coba ubah filter kategori atau kata kunci pencarian.</p>
+        <button type="button" class="btn btn-secondary reset-btn" @click="resetFilters">Reset Filter</button>
       </div>
 
       <div v-else class="grid">
@@ -146,10 +162,10 @@ function onSearchSubmit() {
 }
 
 .hero-copy h1 {
-  font-size: clamp(36px, 6vw, 56px);
-  font-weight: 450;
-  line-height: 1;
-  letter-spacing: -0.06em;
+  font-size: clamp(34px, 5vw, 50px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
   color: var(--heading);
 }
 
@@ -171,13 +187,77 @@ function onSearchSubmit() {
   flex-wrap: wrap;
 }
 
-.leaderboard {
-  background: var(--surface);
-  padding: var(--s-xl);
+.hero-right {
   display: flex;
   flex-direction: column;
+  gap: var(--s-lg);
+}
+
+.spotlight {
+  background: var(--surface);
+  overflow: hidden;
+  border-radius: var(--r-lg);
+}
+
+.spotlight-art {
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, var(--art-a), var(--art-b));
+  border-bottom: 1px solid var(--hairline);
+  overflow: hidden;
+}
+
+.spotlight-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.spotlight-monogram {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  opacity: 0.35;
+}
+
+.spotlight-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.35s var(--ease-fluid);
+}
+
+.spotlight:hover .spotlight-img {
+  transform: scale(1.03);
+}
+
+.spotlight-body {
+  padding: var(--s-md) var(--s-xl);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   gap: var(--s-md);
-  box-shadow: var(--elev-high);
+}
+
+.spotlight-tag {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.spotlight-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--heading);
+}
+
+.leaderboard {
+  background: var(--surface);
+  padding: var(--s-lg) var(--s-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-sm);
 }
 
 .lb-head {
@@ -210,18 +290,17 @@ function onSearchSubmit() {
   grid-template-columns: 28px 1fr auto;
   align-items: center;
   gap: var(--s-md);
-  padding: var(--s-sm) var(--s-md);
+  padding: 9px 10px;
   border-radius: var(--r-md);
-  background: var(--bg);
-  box-shadow: var(--elev-low);
-  font-size: 13px;
+  background: transparent;
+  font-size: 13.5px;
   color: var(--heading);
-  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: background-color 0.18s ease, transform 0.18s var(--ease-fluid);
 }
 
 .lb-item:hover {
-  background: var(--surface-hover);
-  box-shadow: var(--elev-high);
+  background: var(--surface-soft);
+  transform: translateX(3px);
 }
 
 .lb-rank {
@@ -236,7 +315,7 @@ function onSearchSubmit() {
 }
 
 .lb-score {
-  color: var(--blue);
+  color: var(--accent);
   font-size: 12px;
 }
 
@@ -328,6 +407,10 @@ function onSearchSubmit() {
   color: var(--heading);
   font-size: 16px;
   margin-bottom: var(--s-xs);
+}
+
+.reset-btn {
+  margin-top: var(--s-md);
 }
 
 @media (max-width: 860px) {

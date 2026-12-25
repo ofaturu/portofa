@@ -7,6 +7,7 @@ import {
   type WorkItem,
 } from '@portofa/shared';
 
+useHead({ title: 'Publikasikan Karya | Portofa' });
 const apiBase = useApiBase();
 const router = useRouter();
 const { user, fetchMe } = useAuth();
@@ -28,6 +29,8 @@ const metaSecondary = ref('');
 const coverImageUrl = ref('');
 const uploadedInfo = ref<MediaUploadResult | null>(null);
 const uploading = ref(false);
+const dragging = ref(false);
+const fileInputRef = ref<HTMLInputElement | null>(null);
 const submitting = ref(false);
 const errorMsg = ref('');
 
@@ -46,11 +49,7 @@ const metaLabels = computed(() => {
   }
 });
 
-async function onFileSelected(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-
+async function uploadFile(file: File) {
   errorMsg.value = '';
   uploading.value = true;
   try {
@@ -70,6 +69,18 @@ async function onFileSelected(event: Event) {
   } finally {
     uploading.value = false;
   }
+}
+
+async function onFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (file) await uploadFile(file);
+}
+
+async function onFileDrop(event: DragEvent) {
+  dragging.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (file) await uploadFile(file);
 }
 
 async function submitWork() {
@@ -140,10 +151,33 @@ async function submitWork() {
       <div v-if="errorMsg" class="error-box" role="alert">{{ errorMsg }}</div>
 
       <form class="form" @submit.prevent="submitWork">
-        <label for="work-cover">
-          <span>Gambar Cover (PNG / JPEG / WebP, maks 8 MB)</span>
-          <input id="work-cover" type="file" accept="image/png,image/jpeg,image/webp" class="input" @change="onFileSelected" />
-        </label>
+        <div class="drop-group">
+          <span class="field-label">Gambar Cover (PNG / JPEG / WebP, maks 8 MB)</span>
+          <div
+            class="dropzone"
+            :class="{ active: dragging }"
+            role="button"
+            tabindex="0"
+            aria-label="Unggah gambar cover dengan seret atau klik"
+            @click="fileInputRef?.click()"
+            @keydown.enter.prevent="fileInputRef?.click()"
+            @keydown.space.prevent="fileInputRef?.click()"
+            @dragover.prevent="dragging = true"
+            @dragleave="dragging = false"
+            @drop.prevent="onFileDrop"
+          >
+            <input
+              id="work-cover"
+              ref="fileInputRef"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              class="sr-input"
+              @change="onFileSelected"
+            />
+            <span class="drop-title">{{ dragging ? 'Lepaskan file di sini' : 'Seret gambar ke sini atau klik untuk memilih' }}</span>
+            <span class="mono drop-hint">Otomatis dikonversi ke WebP &amp; hapus EXIF GPS</span>
+          </div>
+        </div>
 
         <div v-if="uploading" class="upload-status mono">Mengoptimasi gambar ke WebP...</div>
         <div v-else-if="uploadedInfo" class="preview-box">
@@ -288,13 +322,58 @@ async function submitWork() {
   border-radius: var(--r-md);
   background: rgba(239, 68, 68, 0.1);
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  color: var(--danger-text);
   margin-bottom: var(--s-lg);
   font-size: 13px;
 }
 .upload-status {
   font-size: 13px;
   color: var(--blue);
+}
+.drop-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+}
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--heading);
+}
+.dropzone {
+  position: relative;
+  border: 1px dashed var(--hairline);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  padding: var(--s-xl);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--s-xs);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.dropzone:hover,
+.dropzone.active {
+  border-color: var(--blue);
+  background: var(--surface-hover);
+}
+.sr-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.drop-title {
+  color: var(--heading);
+  font-size: 13.5px;
+}
+.drop-hint {
+  color: var(--text-muted);
+  font-size: 12px;
 }
 .preview-box {
   display: flex;
