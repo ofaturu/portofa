@@ -34,8 +34,8 @@ flowchart LR
 
 ## Struktur Monorepo (`npm Workspaces`)
 
-- **`apps/web/`** — Frontend **Nuxt 3/4 + TypeScript** (SSR + dark theme, `/`, `/works/[slug]`, `/submit`, `/saved`, `/login`, `/register`, `/admin`).
-- **`services/`** — 6 microservices **Express.js + TypeScript**:
+- **`apps/web/`** Frontend **Nuxt 3/4 + TypeScript** (SSR + dark theme, `/`, `/works/[slug]`, `/submit`, `/saved`, `/login`, `/register`, `/admin`).
+- **`services/`** 6 microservices **Express.js + TypeScript**:
   - `api-gateway` (`:4000`): Verifikasi JWT terpusat, rate limit Redis (`429` + `Retry-After`), proxy layanan, Swagger UI (`/api/v1/docs`), dan Admin Console API (`/api/v1/admin/*`).
   - `auth-service` (`:4001`): Registrasi, login (`bcryptjs`), JWT Access + Refresh cookie `HttpOnly`, token rotation, dan Redis token blacklist.
   - `showcase-service` (`:4002`): CRUD karya lintas 5 kategori (`metadata JSON`), devlog pemilik karya, cache-aside Redis, dan trigger event `work.deleted`.
@@ -43,8 +43,8 @@ flowchart LR
   - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1–5`, komentar, bookmark, laporan konten, serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
   - `ranking-service` (`:4005`): Skor _time-decay_ di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
 - **`packages/shared/`** — Tipe data TypeScript terpusat (`@portofa/shared`).
-- **`infra/`** — Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), dan skrip [backup.sh](infra/scripts/backup.sh).
-- **`docs/`** — Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), spesifikasi OpenAPI, koleksi API, dan skrip benchmark Redis.
+- **`infra/`** Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), dan skrip [backup.sh](infra/scripts/backup.sh).
+- **`docs/`** Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), spesifikasi OpenAPI, koleksi API, dan skrip benchmark Redis.
 
 ---
 
