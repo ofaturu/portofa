@@ -315,6 +315,142 @@ app.post('/works/:id/report', async (req: Request, res: Response) => {
   res.status(201).json({ success: true, data: { id, status: 'open' } });
 });
 
+let inquiriesTableReady = false;
+async function ensureInquiriesTable() {
+  if (inquiriesTableReady) return;
+  await interactionPool.query(`
+    CREATE TABLE IF NOT EXISTS creator_inquiries (
+      id CHAR(36) PRIMARY KEY,
+      work_id CHAR(36) NOT NULL,
+      sender_id VARCHAR(64) NULL,
+      sender_name VARCHAR(120) NOT NULL,
+      sender_email VARCHAR(160) NOT NULL,
+      purpose VARCHAR(60) NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB
+  `);
+  inquiriesTableReady = true;
+}
+
+app.post('/works/:id/contact', async (req: Request, res: Response) => {
+  const work = await resolveWork(String(req.params.id));
+  if (!work) {
+    res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
+    return;
+  }
+
+  const senderName = typeof req.body?.senderName === 'string' ? req.body.senderName.trim() : '';
+  const senderEmail = typeof req.body?.senderEmail === 'string' ? req.body.senderEmail.trim() : '';
+  const purpose = typeof req.body?.purpose === 'string' ? req.body.purpose.trim() : 'Kolaborasi';
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+
+  if (senderName.length < 2 || !senderEmail.includes('@') || message.length < 10) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_INQUIRY', message: 'Nama, email valid, dan pesan minimal 10 karakter wajib diisi.' },
+    });
+    return;
+  }
+
+  await ensureInquiriesTable();
+  const id = randomUUID();
+  const senderId = String(req.headers['x-user-id'] || '') || null;
+  await interactionPool.query(
+    `INSERT INTO creator_inquiries (id, work_id, sender_id, sender_name, sender_email, purpose, message)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, String(work.id), senderId, senderName.slice(0, 120), senderEmail.slice(0, 160), purpose.slice(0, 60), message],
+  );
+
+  res.status(201).json({ success: true, data: { id, sent: true } });
+});
+
+app.get('/inquiries/received', async (req: Request, res: Response) => {
+  const userId = String(req.headers['x-user-id'] || '');
+  if (!userId) {
+    res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Login terlebih dahulu.' } });
+    return;
+  }
+
+  await ensureInquiriesTable();
+  const [myWorks] = await showcasePool.query<mysql.RowDataPacket[]>(
+    'SELECT id, title, slug FROM works WHERE author_id = ?',
+    [userId],
+  );
+  if (myWorks.length === 0) {
+    res.json({ success: true, data: [] });
+    return;
+  }
+
+  const workMap = new Map<string, { title: string; slug: string }>();
+  const workIds: string[] = [];
+  for (const w of myWorks) {
+    const id = String(w.id);
+    workIds.push(id);
+    workMap.set(id, { title: String(w.title), slug: String(w.slug) });
+  }
+
+  const placeholders = workIds.map(() => '?').join(',');
+  const [rows] = await interactionPool.query<mysql.RowDataPacket[]>(
+    `SELECT id, work_id, sender_name, sender_email, purpose, message, created_at
+     FROM creator_inquiries
+     WHERE work_id IN (${placeholders})
+     ORDER BY created_at DESC
+     LIMIT 100`,
+    workIds,
+  );
+
+  res.json({
+    success: true,
+    data: rows.map((r) => {
+      const workId = String(r.work_id);
+      const workInfo = workMap.get(workId);
+      return {
+        id: String(r.id),
+        workId,
+        workTitle: workInfo?.title || 'Karya',
+        workSlug: workInfo?.slug || '',
+        senderName: String(r.sender_name),
+        senderEmail: String(r.sender_email),
+        purpose: String(r.purpose),
+        message: String(r.message),
+        createdAt: new Date(r.created_at).toISOString(),
+      };
+    }),
+  });
+});
+
+app.delete('/inquiries/:id', async (req: Request, res: Response) => {
+  const userId = String(req.headers['x-user-id'] || '');
+  if (!userId) {
+    res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Login terlebih dahulu.' } });
+    return;
+  }
+
+  await ensureInquiriesTable();
+  const id = String(req.params.id);
+  const [rows] = await interactionPool.query<mysql.RowDataPacket[]>(
+    'SELECT id, work_id FROM creator_inquiries WHERE id = ? LIMIT 1',
+    [id],
+  );
+  if (rows.length === 0) {
+    res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Pesan tidak ditemukan.' } });
+    return;
+  }
+
+  const [owned] = await showcasePool.query<mysql.RowDataPacket[]>(
+    'SELECT id FROM works WHERE id = ? AND author_id = ? LIMIT 1',
+    [String(rows[0]!.work_id), userId],
+  );
+  if (owned.length === 0 && String(req.headers['x-user-role'] || '') !== 'admin') {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Tidak diizinkan menghapus pesan ini.' } });
+    return;
+  }
+
+  await interactionPool.query('DELETE FROM creator_inquiries WHERE id = ?', [id]);
+  res.json({ success: true, data: { deletedId: id } });
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[interaction-service] Berjalan di port ${PORT} + BullMQ worker aktif`);
 });

@@ -34,6 +34,8 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const submitting = ref(false);
 const errorMsg = ref('');
 
+const categoryOptions = CATEGORY_LIST.map((c) => ({ label: c.label, value: c.slug }));
+
 const metaLabels = computed(() => {
   switch (category.value) {
     case 'game-indie':
@@ -150,123 +152,121 @@ async function submitWork() {
 
       <div v-if="errorMsg" class="error-box" role="alert">{{ errorMsg }}</div>
 
-      <form class="form" @submit.prevent="submitWork">
-        <div class="drop-group">
-          <span class="field-label">Gambar Cover (PNG / JPEG / WebP, maks 8 MB)</span>
-          <div
-            class="dropzone"
-            :class="{ active: dragging }"
-            role="button"
-            tabindex="0"
-            aria-label="Unggah gambar cover dengan seret atau klik"
-            @click="fileInputRef?.click()"
-            @keydown.enter.prevent="fileInputRef?.click()"
-            @keydown.space.prevent="fileInputRef?.click()"
-            @dragover.prevent="dragging = true"
-            @dragleave="dragging = false"
-            @drop.prevent="onFileDrop"
-          >
-            <input
-              id="work-cover"
-              ref="fileInputRef"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              class="sr-input"
-              @change="onFileSelected"
+      <form class="form-grid" @submit.prevent="submitWork">
+        <div class="col-left">
+          <div class="drop-group">
+            <span class="field-label">Gambar Cover (PNG / JPEG / WebP, maks 8 MB)</span>
+            <div
+              class="dropzone"
+              :class="{ active: dragging }"
+              role="button"
+              tabindex="0"
+              aria-label="Unggah gambar cover dengan seret atau klik"
+              @click="fileInputRef?.click()"
+              @keydown.enter.prevent="fileInputRef?.click()"
+              @keydown.space.prevent="fileInputRef?.click()"
+              @dragover.prevent="dragging = true"
+              @dragleave="dragging = false"
+              @drop.prevent="onFileDrop"
+            >
+              <input
+                id="work-cover"
+                ref="fileInputRef"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                class="sr-input"
+                @change="onFileSelected"
+              />
+              <span class="drop-title">{{ dragging ? 'Lepaskan file di sini' : 'Seret gambar ke sini atau klik untuk memilih' }}</span>
+              <span class="mono drop-hint">Otomatis dikonversi ke WebP &amp; hapus EXIF GPS</span>
+            </div>
+          </div>
+
+          <div v-if="uploading" class="upload-status mono">Mengoptimasi gambar ke WebP...</div>
+          <div v-else-if="uploadedInfo" class="preview-box">
+            <img
+              :src="uploadedInfo.coverUrl"
+              :alt="title || 'Preview cover karya'"
+              :width="uploadedInfo.width"
+              :height="uploadedInfo.height"
+              class="preview-img"
             />
-            <span class="drop-title">{{ dragging ? 'Lepaskan file di sini' : 'Seret gambar ke sini atau klik untuk memilih' }}</span>
-            <span class="mono drop-hint">Otomatis dikonversi ke WebP &amp; hapus EXIF GPS</span>
+            <span class="mono preview-meta tnum">
+              WebP {{ uploadedInfo.width }}x{{ uploadedInfo.height }} · {{ Math.round(uploadedInfo.sizeBytes / 1024) }} KB
+            </span>
+          </div>
+
+          <div class="row">
+            <label for="work-ext">
+              <span>Link Demo / Prototype (opsional)</span>
+              <input id="work-ext" v-model="externalUrl" type="url" class="input" placeholder="https://..." />
+            </label>
+
+            <label for="work-repo">
+              <span>Link Repository (opsional)</span>
+              <input id="work-repo" v-model="repoUrl" type="url" class="input" placeholder="https://github.com/..." />
+            </label>
           </div>
         </div>
 
-        <div v-if="uploading" class="upload-status mono">Mengoptimasi gambar ke WebP...</div>
-        <div v-else-if="uploadedInfo" class="preview-box">
-          <img
-            :src="uploadedInfo.coverUrl"
-            :alt="title || 'Preview cover karya'"
-            :width="uploadedInfo.width"
-            :height="uploadedInfo.height"
-            class="preview-img"
-          />
-          <span class="mono preview-meta tnum">
-            WebP {{ uploadedInfo.width }}x{{ uploadedInfo.height }} · {{ Math.round(uploadedInfo.sizeBytes / 1024) }} KB
-          </span>
-        </div>
-
-        <label for="work-title">
-          <span>Judul Karya *</span>
-          <input id="work-title" v-model="title" type="text" class="input" placeholder="Mis. Prototype Game Petualangan" required />
-        </label>
-
-        <div class="row">
-          <label for="work-cat">
-            <span>Kategori *</span>
-            <select id="work-cat" v-model="category" class="input">
-              <option v-for="c in CATEGORY_LIST" :key="c.slug" :value="c.slug">
-                {{ c.label }}
-              </option>
-            </select>
+        <div class="col-right">
+          <label for="work-title">
+            <span>Judul Karya *</span>
+            <input id="work-title" v-model="title" type="text" class="input" placeholder="Mis. Prototype Game Petualangan" required />
           </label>
 
-          <label for="work-tags">
-            <span>Tags (pisahkan koma)</span>
-            <input id="work-tags" v-model="tagsInput" type="text" class="input" placeholder="Nuxt, Express, MySQL" />
-          </label>
-        </div>
+          <div class="row">
+            <div class="field-group">
+              <span class="field-label">Kategori *</span>
+              <CustomSelect v-model="category" :options="categoryOptions" aria-label="Pilih kategori karya" />
+            </div>
 
-        <div class="row">
-          <label for="meta-1">
-            <span>{{ metaLabels.first }}</span>
-            <input id="meta-1" v-model="metaPrimary" type="text" class="input" :placeholder="metaLabels.p1" />
-          </label>
-          <label for="meta-2">
-            <span>{{ metaLabels.second }}</span>
-            <input id="meta-2" v-model="metaSecondary" type="text" class="input" :placeholder="metaLabels.p2" />
-          </label>
-        </div>
+            <label for="work-tags">
+              <span>Tags (pisahkan koma)</span>
+              <input id="work-tags" v-model="tagsInput" type="text" class="input" placeholder="Nuxt, Express, MySQL" />
+            </label>
+          </div>
 
-        <label for="work-summary">
-          <span>Ringkasan Singkat *</span>
-          <textarea
-            id="work-summary"
-            v-model="summary"
-            rows="2"
-            class="input"
-            placeholder="Jelaskan inti karya dalam 1-2 kalimat..."
-            required
-          />
-        </label>
+          <div class="row">
+            <label for="meta-1">
+              <span>{{ metaLabels.first }}</span>
+              <input id="meta-1" v-model="metaPrimary" type="text" class="input" :placeholder="metaLabels.p1" />
+            </label>
+            <label for="meta-2">
+              <span>{{ metaLabels.second }}</span>
+              <input id="meta-2" v-model="metaSecondary" type="text" class="input" :placeholder="metaLabels.p2" />
+            </label>
+          </div>
 
-        <label for="work-desc">
-          <span>Deskripsi Lengkap</span>
-          <textarea
-            id="work-desc"
-            v-model="description"
-            rows="4"
-            class="input"
-            placeholder="Ceritakan proses kreatif, tantangan teknis, atau fitur utama..."
-          />
-        </label>
-
-        <div class="row">
-          <label for="work-ext">
-            <span>Link Demo / Prototype (opsional)</span>
-            <input id="work-ext" v-model="externalUrl" type="url" class="input" placeholder="https://..." />
+          <label for="work-summary">
+            <span>Ringkasan Singkat *</span>
+            <textarea
+              id="work-summary"
+              v-model="summary"
+              rows="2"
+              class="input"
+              placeholder="Jelaskan inti karya dalam 1-2 kalimat..."
+              required
+            />
           </label>
 
-          <label for="work-repo">
-            <span>Link Repository (opsional)</span>
-            <input id="work-repo" v-model="repoUrl" type="url" class="input" placeholder="https://github.com/..." />
+          <label for="work-desc">
+            <span>Deskripsi Lengkap</span>
+            <textarea
+              id="work-desc"
+              v-model="description"
+              rows="3"
+              class="input"
+              placeholder="Ceritakan proses kreatif, tantangan teknis, atau fitur utama..."
+            />
           </label>
-        </div>
 
-        <hr class="divider" />
-
-        <div class="actions">
-          <NuxtLink to="/" class="btn btn-secondary">Batal</NuxtLink>
-          <button type="submit" class="btn btn-primary" :disabled="submitting || uploading">
-            {{ submitting ? 'Menyimpan...' : 'Publikasikan Karya' }}
-          </button>
+          <div class="actions">
+            <NuxtLink to="/" class="btn btn-secondary">Batal</NuxtLink>
+            <button type="submit" class="btn btn-primary" :disabled="submitting || uploading">
+              {{ submitting ? 'Menyimpan...' : 'Publikasikan Karya' }}
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -275,13 +275,13 @@ async function submitWork() {
 
 <style scoped>
 .narrow {
-  max-width: 720px;
-  padding-top: var(--s-xl);
+  max-width: 1120px;
+  padding-top: var(--s-lg);
 }
 .back-link {
   display: inline-flex;
   align-items: center;
-  margin-bottom: var(--s-lg);
+  margin-bottom: var(--s-md);
   color: var(--text);
   font-size: 13px;
 }
@@ -290,20 +290,20 @@ async function submitWork() {
 }
 .form-card {
   background: var(--surface);
-  padding: var(--s-2xl) var(--s-xl);
+  padding: var(--s-xl);
   box-shadow: var(--elev-high);
 }
 .form-card h1 {
-  font-size: 28px;
-  font-weight: 450;
-  letter-spacing: -0.04em;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   color: var(--heading);
-  margin-bottom: var(--s-xs);
+  margin-bottom: 4px;
 }
 .subtitle {
   color: var(--text);
-  font-size: 14px;
-  margin-bottom: var(--s-xl);
+  font-size: 13.5px;
+  margin-bottom: var(--s-lg);
 }
 .user-hl {
   color: var(--heading);
@@ -392,15 +392,27 @@ async function submitWork() {
   font-size: 12px;
   color: var(--text-muted);
 }
-.form {
+.form-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.25fr;
+  gap: var(--s-xl);
+  align-items: start;
+}
+.col-left,
+.col-right {
   display: flex;
   flex-direction: column;
-  gap: var(--s-lg);
+  gap: var(--s-md);
+}
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
 }
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--s-lg);
+  gap: var(--s-md);
 }
 label {
   display: flex;
@@ -414,6 +426,12 @@ label {
   display: flex;
   justify-content: flex-end;
   gap: var(--s-sm);
+  margin-top: var(--s-xs);
+}
+@media (max-width: 900px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 640px) {
   .row {

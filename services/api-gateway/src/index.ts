@@ -344,6 +344,18 @@ app.post('/api/v1/works/:id/report', rateLimit('works-report', 15, 60), verifyAu
   void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/report`);
 });
 
+app.post('/api/v1/works/:id/contact', rateLimit('works-contact', 10, 60), verifyAuth(false), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/works/${encodeURIComponent(String(req.params.id))}/contact`);
+});
+
+app.get('/api/v1/inquiries/received', rateLimit('inquiries-read', 60, 60), verifyAuth(true), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, '/inquiries/received');
+});
+
+app.delete('/api/v1/inquiries/:id', rateLimit('inquiries-write', 30, 60), verifyAuth(true), (req, res) => {
+  void proxyJson(req, res, INTERACTION_SERVICE_URL, `/inquiries/${encodeURIComponent(String(req.params.id))}`);
+});
+
 async function bootstrap() {
   await seedDatabaseIfEmpty();
   app.listen(PORT, '0.0.0.0', () => {

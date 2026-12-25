@@ -244,23 +244,11 @@ async function submitReport() {
             {{ work.hasBookmarked ? 'Tersimpan di Koleksi' : 'Simpan ke Koleksi' }}
           </button>
 
-          <div class="rating-box">
-            <span class="muted">Beri Rating (1-5)</span>
-            <div class="stars" role="group" aria-label="Beri rating karya">
-              <button
-                v-for="s in 5"
-                :key="s"
-                type="button"
-                class="star-btn tnum"
-                :class="{ active: (work.userRating || 0) >= s }"
-                :disabled="ratingBusy"
-                :aria-label="`Beri rating ${s} bintang`"
-                @click="rateWork(s)"
-              >
-                ★ {{ s }}
-              </button>
-            </div>
-          </div>
+          <StarRatingSlider
+            :model-value="work.userRating || 0"
+            :disabled="ratingBusy"
+            @select="rateWork"
+          />
 
           <p v-if="interactionError" class="inter-err" role="alert">{{ interactionError }}</p>
           <p v-if="reportStatus" class="inter-ok" role="status">{{ reportStatus }}</p>
@@ -286,7 +274,11 @@ async function submitReport() {
 
           <ExifMetaPanel :category="work.category" :metadata="work.metadata" />
 
-          <PlaytestSessionCard :category="work.category" :work-title="work.title" />
+          <PlaytestSessionCard
+            :work-id="work.id"
+            :work-title="work.title"
+            :author-name="work.authorName"
+          />
 
           <template v-if="isOwner">
             <NuxtLink to="/my-works" class="btn btn-secondary upvote-btn">Edit Karya</NuxtLink>
@@ -397,33 +389,6 @@ async function submitReport() {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s-sm);
-}
-
-.rating-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-xs);
-}
-
-.stars {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--s-xs);
-}
-
-.star-btn {
-  height: 36px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: var(--elev-low);
-  font-size: 12px;
-}
-
-.star-btn.active {
-  background: var(--heading);
-  color: var(--surface);
 }
 
 .inter-err {

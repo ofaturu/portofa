@@ -13,6 +13,12 @@ const emit = defineEmits<{
   'update:sortBy': [value: 'trending' | 'latest' | 'top'];
   submit: [];
 }>();
+
+const sortOptions = [
+  { label: 'Trending', value: 'trending' },
+  { label: 'Terbaru', value: 'latest' },
+  { label: 'Upvote Terbanyak', value: 'top' },
+];
 </script>
 
 <template>
@@ -51,16 +57,13 @@ const emit = defineEmits<{
         class="input"
         @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
       />
-      <select
-        :value="sortBy"
+      <CustomSelect
+        :model-value="sortBy"
+        :options="sortOptions"
         aria-label="Urutkan karya"
-        class="input select"
-        @change="emit('update:sortBy', ($event.target as HTMLSelectElement).value as 'trending' | 'latest' | 'top')"
-      >
-        <option value="trending">Trending</option>
-        <option value="latest">Terbaru</option>
-        <option value="top">Upvote Terbanyak</option>
-      </select>
+        compact
+        @update:model-value="emit('update:sortBy', $event as 'trending' | 'latest' | 'top')"
+      />
       <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
     </form>
   </div>

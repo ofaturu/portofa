@@ -72,7 +72,7 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
 .work-card {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   border-radius: var(--r-lg);
 }
 
@@ -89,6 +89,7 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
   justify-content: flex-start;
   background: linear-gradient(135deg, var(--art-a), var(--art-b));
   border-bottom: 1px solid var(--hairline);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
   overflow: hidden;
 }
 

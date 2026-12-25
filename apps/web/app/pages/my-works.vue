@@ -6,6 +6,19 @@ const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
 
 const works = ref<WorkItem[]>([]);
+const inquiries = ref<
+  Array<{
+    id: string;
+    workId: string;
+    workTitle: string;
+    workSlug: string;
+    senderName: string;
+    senderEmail: string;
+    purpose: string;
+    message: string;
+    createdAt: string;
+  }>
+>([]);
 const loading = ref(true);
 const editingId = ref<string | null>(null);
 const editTitle = ref('');
@@ -15,6 +28,7 @@ const editCategory = ref<WorkCategory>('web-software-iot');
 const saving = ref(false);
 const notice = ref('');
 const errorMsg = ref('');
+const categoryOptions = CATEGORY_LIST.map((c) => ({ label: c.label, value: c.slug }));
 
 async function loadMine() {
   loading.value = true;
@@ -24,13 +38,29 @@ async function loadMine() {
       works.value = [];
       return;
     }
-    const res = await $fetch<ApiResponse<WorkItem[]>>(`${apiBase}/works`, {
-      query: { mine: 'true' },
-      credentials: 'include',
-    });
+    const [res, inqRes] = await Promise.all([
+      $fetch<ApiResponse<WorkItem[]>>(`${apiBase}/works`, {
+        query: { mine: 'true' },
+        credentials: 'include',
+      }),
+      $fetch<ApiResponse<any[]>>(`${apiBase}/inquiries/received`, {
+        credentials: 'include',
+      }).catch(() => ({ data: [] })),
+    ]);
     works.value = res.data || [];
+    inquiries.value = inqRes.data || [];
   } finally {
     loading.value = false;
+  }
+}
+
+async function deleteInquiry(id: string) {
+  try {
+    await $fetch(`${apiBase}/inquiries/${id}`, { method: 'DELETE', credentials: 'include' });
+    inquiries.value = inquiries.value.filter((item) => item.id !== id);
+    notice.value = 'Pesan kolaborasi dihapus.';
+  } catch (err: any) {
+    errorMsg.value = err?.data?.error?.message || 'Gagal menghapus pesan.';
   }
 }
 
@@ -86,6 +116,42 @@ async function saveEdit(id: string) {
     <div v-if="notice" class="alert ok" role="status">{{ notice }}</div>
     <div v-if="errorMsg" class="alert error" role="alert">{{ errorMsg }}</div>
 
+    <section v-if="user && inquiries.length > 0" class="card inbox-section">
+      <div class="inbox-head">
+        <div>
+          <h2>Pesan Kolaborasi &amp; Rekrutmen Masuk ({{ inquiries.length }})</h2>
+          <p class="subtitle">Pesan dari pengunjung yang menekan tombol Hubungi Kreator pada karyamu.</p>
+        </div>
+      </div>
+      <div class="inbox-list">
+        <article v-for="inq in inquiries" :key="inq.id" class="inbox-item">
+          <div class="inbox-top">
+            <div class="inbox-sender">
+              <strong>{{ inq.senderName }}</strong>
+              <span class="mono text-muted">{{ inq.senderEmail }}</span>
+              <span class="mono badge">{{ inq.purpose }}</span>
+            </div>
+            <span class="mono text-muted">{{ new Date(inq.createdAt).toLocaleString('id-ID') }}</span>
+          </div>
+          <p class="inbox-work">
+            Terkait karya:
+            <NuxtLink v-if="inq.workSlug" :to="`/works/${inq.workSlug}`">{{ inq.workTitle }}</NuxtLink>
+            <span v-else>{{ inq.workTitle }}</span>
+          </p>
+          <p class="inbox-msg">{{ inq.message }}</p>
+          <div class="inbox-actions">
+            <a
+              :href="`mailto:${inq.senderEmail}?subject=${encodeURIComponent(`[Portofa] Balasan: ${inq.workTitle}`)}`"
+              class="btn btn-primary btn-sm"
+            >
+              Balas via Email
+            </a>
+            <button type="button" class="btn btn-secondary btn-sm" @click="deleteInquiry(inq.id)">Hapus</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <div v-if="loading" class="card empty">Memuat karya kamu...</div>
     <div v-else-if="!user" class="card empty">
       <p>Masuk terlebih dahulu untuk melihat dan mengelola karya milikmu.</p>
@@ -123,12 +189,10 @@ async function saveEdit(id: string) {
               <span>Judul Karya</span>
               <input v-model="editTitle" type="text" class="input" required />
             </label>
-            <label>
-              <span>Kategori</span>
-              <select v-model="editCategory" class="input">
-                <option v-for="c in CATEGORY_LIST" :key="c.slug" :value="c.slug">{{ c.label }}</option>
-              </select>
-            </label>
+            <div class="field-group">
+              <span class="field-label">Kategori</span>
+              <CustomSelect v-model="editCategory" :options="categoryOptions" aria-label="Kategori karya" />
+            </div>
           </div>
           <label>
             <span>Ringkasan Singkat</span>
@@ -240,6 +304,71 @@ async function saveEdit(id: string) {
   display: flex;
   gap: var(--s-sm);
   flex-wrap: wrap;
+}
+.inbox-section {
+  background: var(--surface);
+  padding: var(--s-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-md);
+}
+.inbox-head h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-sm);
+}
+.inbox-item {
+  background: var(--bg);
+  box-shadow: var(--elev-low);
+  border-radius: var(--r-md);
+  padding: var(--s-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+}
+.inbox-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-sm);
+  flex-wrap: wrap;
+}
+.inbox-sender {
+  display: flex;
+  align-items: center;
+  gap: var(--s-sm);
+  flex-wrap: wrap;
+}
+.text-muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.inbox-work {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.inbox-work a {
+  color: var(--heading);
+  text-decoration: underline;
+}
+.inbox-msg {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.inbox-actions {
+  display: flex;
+  gap: var(--s-xs);
+  margin-top: 4px;
+}
+.btn-sm {
+  height: 32px;
+  padding: 0 var(--s-md);
+  font-size: 12.5px;
 }
 .edit-form {
   display: flex;

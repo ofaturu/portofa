@@ -1,47 +1,145 @@
 <script setup lang="ts">
-import type { WorkCategory } from '@portofa/shared';
+import type { ApiResponse } from '@portofa/shared';
 
 const props = defineProps<{
-  category: WorkCategory;
+  workId: string;
   workTitle: string;
+  authorName: string;
 }>();
 
-const joined = ref(false);
-const slotsLeft = ref(props.category === 'game-indie' ? 4 : 6);
+const apiBase = useApiBase();
+const { user } = useAuth();
 
-function toggleJoin() {
-  if (joined.value) {
-    joined.value = false;
-    slotsLeft.value += 1;
-  } else if (slotsLeft.value > 0) {
-    joined.value = true;
-    slotsLeft.value -= 1;
+const showForm = ref(false);
+const sending = ref(false);
+const statusMsg = ref('');
+const errorMsg = ref('');
+
+const form = reactive({
+  senderName: user.value?.name || '',
+  senderEmail: user.value?.email || '',
+  purpose: 'Kolaborasi Proyek',
+  message: '',
+});
+
+const purposeOptions = [
+  { label: 'Kolaborasi Proyek', value: 'Kolaborasi Proyek' },
+  { label: 'Rekrutmen / Pekerjaan', value: 'Rekrutmen / Pekerjaan' },
+  { label: 'Diskusi Karya', value: 'Diskusi Karya' },
+];
+
+watch(user, (u) => {
+  if (u) {
+    if (!form.senderName) form.senderName = u.name;
+    if (!form.senderEmail) form.senderEmail = u.email;
+  }
+});
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+function setFeedback(ok: string, err = '') {
+  statusMsg.value = ok;
+  errorMsg.value = err;
+  if (timer) clearTimeout(timer);
+  if (ok || err) {
+    timer = setTimeout(() => {
+      statusMsg.value = '';
+      errorMsg.value = '';
+    }, 5000);
+  }
+}
+onBeforeUnmount(() => {
+  if (timer) clearTimeout(timer);
+});
+
+async function submitInquiry() {
+  if (sending.value) return;
+  sending.value = true;
+  setFeedback('', '');
+  try {
+    const res = await $fetch<ApiResponse<{ id: string; sent: boolean }>>(
+      `${apiBase}/works/${props.workId}/contact`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        body: {
+          senderName: form.senderName,
+          senderEmail: form.senderEmail,
+          purpose: form.purpose,
+          message: form.message,
+        },
+      },
+    );
+    if (res.success) {
+      form.message = '';
+      showForm.value = false;
+      setFeedback(`Pesan untuk ${props.authorName} berhasil dikirim.`);
+    }
+  } catch (err: any) {
+    setFeedback('', err?.data?.error?.message || 'Gagal mengirim pesan ke kreator.');
+  } finally {
+    sending.value = false;
   }
 }
 </script>
 
 <template>
-  <div class="playtest-card">
-    <div class="pt-head">
-      <h3>{{ category === 'game-indie' ? 'Sesi Playtest Terjadwal' : 'Sesi Critique Terbuka' }}</h3>
-      <span class="mono quota-badge tnum">Sisa {{ slotsLeft }} slot</span>
+  <div class="contact-card">
+    <div class="cc-head">
+      <h3>Kolaborasi &amp; Rekrutmen</h3>
+      <span class="mono status-badge">Terbuka</span>
     </div>
-    <p class="pt-desc">
-      Uji coba &amp; diskusi langsung untuk <strong>{{ workTitle }}</strong> bersama kreator.
+    <p class="cc-desc">
+      Tertarik berkolaborasi atau merekrut <strong>{{ authorName }}</strong> terkait karya
+      <strong>{{ workTitle }}</strong>?
     </p>
+
     <button
+      v-if="!showForm"
       type="button"
-      class="btn pt-btn"
-      :class="joined ? 'btn-secondary' : 'btn-primary'"
-      @click="toggleJoin"
+      class="btn btn-primary cc-btn"
+      @click="showForm = true"
     >
-      {{ joined ? 'Terdaftar (Batalkan)' : 'Daftar Sesi' }}
+      Hubungi Kreator
     </button>
+
+    <form v-else class="cc-form" @submit.prevent="submitInquiry">
+      <input
+        v-model="form.senderName"
+        type="text"
+        class="input cc-input"
+        placeholder="Nama Anda"
+        required
+      />
+      <input
+        v-model="form.senderEmail"
+        type="email"
+        class="input cc-input"
+        placeholder="Email aktif Anda"
+        required
+      />
+      <CustomSelect v-model="form.purpose" :options="purposeOptions" aria-label="Tujuan menghubungi kreator" />
+      <textarea
+        v-model="form.message"
+        rows="3"
+        class="input cc-input"
+        placeholder="Jelaskan tawaran kolaborasi, proyek, atau rekrutmen (min. 10 karakter)..."
+        required
+      />
+      <div class="cc-actions">
+        <button type="button" class="btn btn-secondary cc-btn-sm" @click="showForm = false">Batal</button>
+        <button type="submit" class="btn btn-primary cc-btn-sm" :disabled="sending">
+          {{ sending ? 'Mengirim...' : 'Kirim Pesan' }}
+        </button>
+      </div>
+    </form>
+
+    <p v-if="statusMsg" class="cc-ok" role="status">{{ statusMsg }}</p>
+    <p v-if="errorMsg" class="cc-err" role="alert">{{ errorMsg }}</p>
   </div>
 </template>
 
 <style scoped>
-.playtest-card {
+.contact-card {
   padding: var(--s-md);
   border-radius: var(--r-md);
   background: var(--bg);
@@ -51,19 +149,19 @@ function toggleJoin() {
   gap: var(--s-sm);
 }
 
-.pt-head {
+.cc-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--s-sm);
 }
 
-.pt-head h3 {
+.cc-head h3 {
   font-size: 13.5px;
   color: var(--heading);
 }
 
-.quota-badge {
+.status-badge {
   font-size: 11.5px;
   padding: 2px 8px;
   border-radius: var(--r-full);
@@ -71,18 +169,51 @@ function toggleJoin() {
   color: var(--accent);
 }
 
-.pt-desc {
+.cc-desc {
   font-size: 12.5px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
-.pt-desc strong {
+.cc-desc strong {
   color: var(--heading);
 }
 
-.pt-btn {
+.cc-btn {
   width: 100%;
-  height: 34px;
+  height: 36px;
   font-size: 13px;
+}
+
+.cc-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+}
+
+.cc-input {
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+.cc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-xs);
+}
+
+.cc-btn-sm {
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.cc-ok {
+  font-size: 12px;
+  color: var(--blue);
+}
+
+.cc-err {
+  font-size: 12px;
+  color: var(--danger-text);
 }
 </style>

@@ -1,25 +1,57 @@
 <script setup lang="ts">
-const mobileMenuOpen = ref(false);
 const { user, fetchMe, logout } = useAuth();
 const { theme, initTheme, toggleTheme } = useTheme();
+const router = useRouter();
+
+const profileOpen = ref(false);
+const menuOpen = ref(false);
+const headerRef = ref<HTMLElement | null>(null);
+
+function closeAll() {
+  profileOpen.value = false;
+  menuOpen.value = false;
+}
+
+function onDocClick(e: MouseEvent) {
+  if (headerRef.value && !headerRef.value.contains(e.target as Node)) {
+    closeAll();
+  }
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') closeAll();
+}
 
 onMounted(() => {
   initTheme();
   void fetchMe();
+  document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onKeyDown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick);
+  document.removeEventListener('keydown', onKeyDown);
 });
 
 async function onLogout() {
-  mobileMenuOpen.value = false;
+  closeAll();
   await logout();
-  await navigateTo('/');
+  await router.push('/');
+}
+
+async function onSwitchAccount() {
+  closeAll();
+  await logout();
+  await router.push('/login');
 }
 </script>
 
 <template>
-  <header class="topbar">
+  <header ref="headerRef" class="topbar">
     <div class="container topbar-inner">
       <div class="left">
-        <NuxtLink to="/" class="logo" aria-label="Portofa Beranda">
+        <NuxtLink to="/" class="logo" aria-label="Portofa Beranda" @click="closeAll">
           <span class="logo-name">Portofa</span>
         </NuxtLink>
 
@@ -32,56 +64,114 @@ async function onLogout() {
         </nav>
       </div>
 
+      <!-- Urutan kanan: Publikasikan -> Nama User -> Icon Profil -> Icon Theme -> Icon Menu (garis 3) -->
       <div class="right">
+        <NuxtLink to="/submit" class="btn btn-primary cta-sm" @click="closeAll">Publikasikan</NuxtLink>
+
+        <template v-if="user">
+          <span class="user-name mono">{{ user.name }}</span>
+
+          <div class="menu-anchor">
+            <button
+              type="button"
+              class="icon-btn"
+              :aria-expanded="profileOpen"
+              aria-label="Menu profil dan akun"
+              @click="profileOpen = !profileOpen; menuOpen = false"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7" />
+                <path
+                  d="M5 19.5C5.8 16.2 8.6 14.5 12 14.5C15.4 14.5 18.2 16.2 19 19.5"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+
+            <Transition name="drop-fade">
+              <div v-if="profileOpen" class="dropdown-panel" role="menu" aria-label="Menu akun">
+                <div class="panel-header">
+                  <strong>{{ user.name }}</strong>
+                  <span class="mono role-tag">{{ user.role }}</span>
+                </div>
+                <hr class="divider" />
+                <NuxtLink to="/my-works" class="drop-item" role="menuitem" @click="closeAll">Profil &amp; Karya Saya</NuxtLink>
+                <NuxtLink to="/saved" class="drop-item" role="menuitem" @click="closeAll">Koleksi Tersimpan</NuxtLink>
+                <NuxtLink to="/settings" class="drop-item" role="menuitem" @click="closeAll">Pengaturan</NuxtLink>
+                <NuxtLink v-if="user.role === 'admin'" to="/admin" class="drop-item" role="menuitem" @click="closeAll">
+                  Console BE
+                </NuxtLink>
+                <hr class="divider" />
+                <button type="button" class="drop-item" role="menuitem" @click="onSwitchAccount">Ganti Akun</button>
+                <button type="button" class="drop-item danger" role="menuitem" @click="onLogout">Keluar</button>
+              </div>
+            </Transition>
+          </div>
+        </template>
+
+        <template v-else>
+          <NuxtLink to="/login" class="btn btn-secondary cta-sm" @click="closeAll">Masuk</NuxtLink>
+        </template>
+
         <button
           type="button"
-          class="btn btn-secondary cta-sm theme-toggle desktop-only"
+          class="icon-btn"
           :aria-label="theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
           @click="toggleTheme($event)"
         >
-          {{ theme === 'dark' ? 'Mode Terang' : 'Mode Gelap' }}
+          <svg v-if="theme === 'dark'" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
+            <path
+              d="M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M20.2 14.5A8.5 8.5 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linejoin="round"
+            />
+          </svg>
         </button>
-        <template v-if="user">
-          <span class="user-badge mono">{{ user.name }}</span>
-          <button type="button" class="btn btn-secondary cta-sm desktop-only" @click="onLogout">Keluar</button>
-          <NuxtLink to="/submit" class="btn btn-primary cta-sm">Publikasikan</NuxtLink>
-        </template>
-        <template v-else>
-          <NuxtLink to="/login" class="btn btn-secondary cta-sm desktop-only">Masuk</NuxtLink>
-          <NuxtLink to="/submit" class="btn btn-primary cta-sm">Publikasikan</NuxtLink>
-        </template>
-        <button
-          type="button"
-          class="btn btn-secondary menu-toggle"
-          :aria-expanded="mobileMenuOpen"
-          aria-label="Toggle menu navigasi"
-          @click="mobileMenuOpen = !mobileMenuOpen"
-        >
-          {{ mobileMenuOpen ? 'Tutup' : 'Menu' }}
-        </button>
+
+        <div class="menu-anchor">
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-expanded="menuOpen"
+            aria-label="Menu navigasi"
+            @click="menuOpen = !menuOpen; profileOpen = false"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M4 7H20M4 12H20M4 17H20"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+
+          <Transition name="drop-fade">
+            <nav v-if="menuOpen" class="dropdown-panel" aria-label="Menu utama">
+              <NuxtLink to="/" class="drop-item" @click="closeAll">Explore</NuxtLink>
+              <a href="/#trending" class="drop-item" @click="closeAll">Trending</a>
+              <NuxtLink to="/submit" class="drop-item" @click="closeAll">Publikasikan Karya</NuxtLink>
+              <NuxtLink v-if="user" to="/my-works" class="drop-item" @click="closeAll">Karya Saya</NuxtLink>
+              <NuxtLink v-if="user" to="/saved" class="drop-item" @click="closeAll">Koleksi</NuxtLink>
+              <NuxtLink to="/settings" class="drop-item" @click="closeAll">Pengaturan</NuxtLink>
+              <NuxtLink v-if="!user" to="/login" class="drop-item" @click="closeAll">Masuk / Daftar</NuxtLink>
+            </nav>
+          </Transition>
+        </div>
       </div>
     </div>
-
-    <nav v-if="mobileMenuOpen" class="mobile-drawer" aria-label="Menu mobile">
-      <NuxtLink to="/" class="mobile-link" @click="mobileMenuOpen = false">Explore</NuxtLink>
-      <a href="/#trending" class="mobile-link" @click="mobileMenuOpen = false">Trending</a>
-      <NuxtLink v-if="user" to="/my-works" class="mobile-link" @click="mobileMenuOpen = false">Karya Saya</NuxtLink>
-      <NuxtLink v-if="user" to="/saved" class="mobile-link" @click="mobileMenuOpen = false">Koleksi</NuxtLink>
-      <NuxtLink v-if="user?.role === 'admin'" to="/admin" class="mobile-link" @click="mobileMenuOpen = false">
-        Console BE
-      </NuxtLink>
-      <NuxtLink v-if="!user" to="/login" class="mobile-link" @click="mobileMenuOpen = false">Masuk / Daftar</NuxtLink>
-      <button v-else type="button" class="mobile-link mobile-theme-btn" @click="onLogout">
-        Keluar ({{ user.name }})
-      </button>
-      <button
-        type="button"
-        class="mobile-link mobile-theme-btn"
-        @click="toggleTheme($event); mobileMenuOpen = false"
-      >
-        {{ theme === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap' }}
-      </button>
-    </nav>
   </header>
 </template>
 
@@ -90,7 +180,7 @@ async function onLogout() {
   position: sticky;
   top: 0;
   z-index: 50;
-  height: 64px;
+  height: 62px;
   background: var(--header-bg);
   backdrop-filter: blur(12px);
   box-shadow: var(--elev-med);
@@ -101,7 +191,7 @@ async function onLogout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-lg);
+  gap: var(--s-md);
 }
 
 .left,
@@ -109,24 +199,21 @@ async function onLogout() {
 .nav {
   display: flex;
   align-items: center;
-  gap: var(--s-lg);
+  gap: var(--s-sm);
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-sm);
   color: var(--heading);
+  margin-right: var(--s-sm);
 }
 
 .logo-name {
-  font-size: 16px;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
   letter-spacing: -0.4px;
-}
-
-.nav {
-  gap: var(--s-md);
 }
 
 .nav-link {
@@ -147,104 +234,117 @@ async function onLogout() {
   background: var(--surface-soft);
 }
 
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-xs);
+.cta-sm {
+  height: 36px;
+  padding: 0 16px;
   font-size: 13px;
+}
+
+.user-name {
+  font-size: 13px;
+  color: var(--heading);
+  padding: 0 4px 0 6px;
+}
+
+.menu-anchor {
+  position: relative;
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--surface-soft);
+  color: var(--heading);
+  display: inline-grid;
+  place-items: center;
+  transition: background-color 0.18s ease, transform 0.15s var(--ease-fluid);
+}
+
+.icon-btn:hover {
+  background: var(--surface-hover);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.dropdown-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--elev-high);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 70;
+}
+
+.panel-header {
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-header strong {
+  color: var(--heading);
+  font-size: 13.5px;
+}
+
+.role-tag {
+  font-size: 11px;
+  color: var(--primary-hover);
+}
+
+.drop-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
   color: var(--text);
-  padding: 0 var(--s-md);
-  height: 32px;
-  border-radius: var(--r-full);
-  box-shadow: var(--elev-low);
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--border);
+.drop-item:hover {
+  background: var(--surface-soft);
+  color: var(--heading);
 }
 
-.status-pill.online {
-  color: var(--blue);
-}
-
-.status-pill.online .status-dot {
-  background: var(--blue);
-}
-
-.status-pill.offline {
+.drop-item.danger {
   color: var(--danger-text);
 }
 
-.status-pill.offline .status-dot {
-  background: var(--danger-text);
+.drop-fade-enter-active,
+.drop-fade-leave-active {
+  transition: opacity 0.18s var(--ease-fluid), transform 0.18s var(--ease-fluid);
 }
 
-.theme-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--blue);
-  flex-shrink: 0;
+.drop-fade-enter-from,
+.drop-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
 }
 
-.mobile-theme-btn {
-  background: none;
-  border: 0;
-  text-align: left;
-  width: 100%;
-}
-
-.user-badge {
-  font-size: 13px;
-  color: var(--heading);
-  padding: 0 var(--s-sm);
-}
-
-.cta-sm {
-  height: 36px;
-  padding: 0 var(--s-lg);
-  font-size: 13px;
-}
-
-.menu-toggle,
-.mobile-drawer {
-  display: none;
-}
-
-@media (max-width: 640px) {
+@media (max-width: 820px) {
   .nav,
-  .desktop-only,
-  .user-badge {
+  .user-name {
     display: none;
   }
-  .menu-toggle {
-    display: inline-flex;
+  .cta-sm,
+  .icon-btn {
     min-height: 44px;
-    padding: 0 var(--s-md);
-    font-size: 13px;
-  }
-  .mobile-drawer {
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    border-bottom: 1px solid var(--hairline);
-    padding: var(--s-sm) var(--s-xl) var(--s-lg);
-    gap: var(--s-xs);
-  }
-  .mobile-link {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--heading);
-    font-size: 14px;
-    border-bottom: 1px solid var(--hairline);
-  }
-  .cta-sm {
-    min-height: 44px;
-    padding: 0 var(--s-md);
+    min-width: 44px;
   }
 }
 </style>

@@ -16,6 +16,20 @@ const apiBase = useApiBase();
 const busy = ref(false);
 const rateLimitMsg = ref('');
 
+let rlTimer: ReturnType<typeof setTimeout> | null = null;
+function setRateLimitMsg(msg: string) {
+  rateLimitMsg.value = msg;
+  if (rlTimer) clearTimeout(rlTimer);
+  if (msg) {
+    rlTimer = setTimeout(() => {
+      rateLimitMsg.value = '';
+    }, 5000);
+  }
+}
+onBeforeUnmount(() => {
+  if (rlTimer) clearTimeout(rlTimer);
+});
+
 const localUpvotes = ref(props.upvotes);
 const localUpvoted = ref(Boolean(props.hasUpvoted));
 
@@ -57,9 +71,9 @@ async function toggleUpvote() {
     const status = err?.statusCode || err?.response?.status;
     if (status === 429) {
       const retryAfter = err?.response?.headers?.get?.('Retry-After') || 'beberapa';
-      rateLimitMsg.value = `Terlalu cepat (429). Coba lagi dalam ${retryAfter} detik.`;
+      setRateLimitMsg(`Terlalu cepat (429). Coba lagi dalam ${retryAfter} detik.`);
     } else {
-      rateLimitMsg.value = err?.data?.error?.message || 'Gagal memperbarui upvote.';
+      setRateLimitMsg(err?.data?.error?.message || 'Gagal memperbarui upvote.');
     }
   } finally {
     busy.value = false;
@@ -95,9 +109,14 @@ async function toggleUpvote() {
 
 <style scoped>
 .upvote-wrap {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   flex-direction: column;
-  gap: var(--s-2xs);
+  flex-shrink: 0;
+}
+
+.upvote-wrap:has(.upvote-btn:not(.compact)) {
+  width: 100%;
 }
 
 .upvote-btn {
@@ -114,12 +133,15 @@ async function toggleUpvote() {
   color: var(--heading);
   font-size: 13.5px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s var(--ease-fluid);
 }
 
 .upvote-btn.compact {
   height: 30px;
   width: auto;
+  min-width: 60px;
   padding: 0 11px;
   font-size: 12.5px;
 }
@@ -139,7 +161,19 @@ async function toggleUpvote() {
 }
 
 .rl-msg {
-  font-size: 12px;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: 230px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--elev-high), 0 0 0 1px rgba(239, 68, 68, 0.45);
+  font-size: 11.5px;
+  line-height: 1.4;
   color: var(--danger-text);
+  pointer-events: none;
 }
 </style>

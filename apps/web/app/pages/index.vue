@@ -148,10 +148,10 @@ watch(searchQuery, () => {
 <style scoped>
 .hero {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: var(--s-2xl);
+  grid-template-columns: 1fr 1.35fr;
+  gap: var(--s-xl);
   align-items: center;
-  padding: var(--s-3xl) 0 var(--s-2xl);
+  padding: var(--s-xl) 0;
 }
 
 .hero-copy {
@@ -188,9 +188,10 @@ watch(searchQuery, () => {
 }
 
 .hero-right {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-lg);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-md);
+  align-items: stretch;
 }
 
 .spotlight {
@@ -325,7 +326,7 @@ watch(searchQuery, () => {
 }
 
 .explore {
-  padding-top: var(--s-2xl);
+  padding-top: var(--s-xl);
 }
 
 .toolbar {
@@ -413,11 +414,16 @@ watch(searchQuery, () => {
   margin-top: var(--s-md);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1020px) {
   .hero {
     grid-template-columns: 1fr;
-    gap: var(--s-xl);
-    padding: var(--s-xl) 0;
+    gap: var(--s-lg);
+    padding: var(--s-lg) 0;
+  }
+}
+@media (max-width: 860px) {
+  .hero-right {
+    grid-template-columns: 1fr;
   }
   .btn,
   .pill {
