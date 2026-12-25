@@ -42,7 +42,7 @@ flowchart LR
   - `media-service` (`:4003`): Validasi _magic bytes_ (PNG/JPEG/WebP), proteksi _image bomb_, konversi **Sharp** ke WebP + thumbnail, serta otomatis _strip_ EXIF GPS.
   - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1–5`, komentar, bookmark, laporan konten, serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
   - `ranking-service` (`:4005`): Skor _time-decay_ di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
-- **`packages/shared/`** — Tipe data TypeScript terpusat (`@portofa/shared`).
+- **`packages/shared/`** Tipe data TypeScript terpusat (`@portofa/shared`).
 - **`infra/`** Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), dan skrip [backup.sh](infra/scripts/backup.sh).
 - **`docs/`** Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), spesifikasi OpenAPI, koleksi API, dan skrip benchmark Redis.
 
