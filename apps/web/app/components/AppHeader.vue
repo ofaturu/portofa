@@ -1,11 +1,32 @@
 <script setup lang="ts">
 const { user, fetchMe, logout } = useAuth();
 const { theme, initTheme, toggleTheme } = useTheme();
+const apiBase = useApiBase();
 const router = useRouter();
 
 const profileOpen = ref(false);
 const menuOpen = ref(false);
+const inquiryCount = ref(0);
 const headerRef = ref<HTMLElement | null>(null);
+
+async function loadInquiryCount() {
+  if (!user.value) {
+    inquiryCount.value = 0;
+    return;
+  }
+  try {
+    const res = await $fetch<{ success: boolean; data: any[] }>(`${apiBase}/inquiries/received`, {
+      credentials: 'include',
+    });
+    inquiryCount.value = Array.isArray(res.data) ? res.data.length : 0;
+  } catch {
+    inquiryCount.value = 0;
+  }
+}
+
+watch(user, () => {
+  void loadInquiryCount();
+});
 
 function closeAll() {
   profileOpen.value = false;
@@ -24,7 +45,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 onMounted(() => {
   initTheme();
-  void fetchMe();
+  void fetchMe().then(() => loadInquiryCount());
   document.addEventListener('click', onDocClick);
   document.addEventListener('keydown', onKeyDown);
 });
@@ -58,9 +79,6 @@ async function onSwitchAccount() {
         <nav class="nav" aria-label="Navigasi utama">
           <NuxtLink to="/" class="nav-link">Explore</NuxtLink>
           <a href="/#trending" class="nav-link">Trending</a>
-          <NuxtLink v-if="user" to="/my-works" class="nav-link">Karya Saya</NuxtLink>
-          <NuxtLink v-if="user" to="/saved" class="nav-link">Koleksi</NuxtLink>
-          <NuxtLink v-if="user?.role === 'admin'" to="/admin" class="nav-link">Console BE</NuxtLink>
         </nav>
       </div>
 
@@ -79,6 +97,7 @@ async function onSwitchAccount() {
               aria-label="Menu profil dan akun"
               @click="profileOpen = !profileOpen; menuOpen = false"
             >
+              <span v-if="inquiryCount > 0" class="notif-dot mono">{{ inquiryCount }}</span>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7" />
                 <path
@@ -97,7 +116,13 @@ async function onSwitchAccount() {
                   <span class="mono role-tag">{{ user.role }}</span>
                 </div>
                 <hr class="divider" />
-                <NuxtLink to="/my-works" class="drop-item" role="menuitem" @click="closeAll">Profil &amp; Karya Saya</NuxtLink>
+                <NuxtLink :to="`/creators/${encodeURIComponent(user.id || user.name)}`" class="drop-item" role="menuitem" @click="closeAll">
+                  Profil Publik Saya
+                </NuxtLink>
+                <NuxtLink to="/my-works" class="drop-item drop-row" role="menuitem" @click="closeAll">
+                  <span>Karya Saya</span>
+                  <span v-if="inquiryCount > 0" class="badge-count mono">{{ inquiryCount }}</span>
+                </NuxtLink>
                 <NuxtLink to="/saved" class="drop-item" role="menuitem" @click="closeAll">Koleksi Tersimpan</NuxtLink>
                 <NuxtLink to="/settings" class="drop-item" role="menuitem" @click="closeAll">Pengaturan</NuxtLink>
                 <NuxtLink v-if="user.role === 'admin'" to="/admin" class="drop-item" role="menuitem" @click="closeAll">
@@ -140,7 +165,7 @@ async function onSwitchAccount() {
           </svg>
         </button>
 
-        <div class="menu-anchor">
+        <div class="menu-anchor mobile-only">
           <button
             type="button"
             class="icon-btn"
@@ -325,6 +350,40 @@ async function onSwitchAccount() {
   color: var(--danger-text);
 }
 
+.drop-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.badge-count {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+}
+
+.notif-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.mobile-only {
+  display: none;
+}
+
 .drop-fade-enter-active,
 .drop-fade-leave-active {
   transition: opacity 0.18s var(--ease-fluid), transform 0.18s var(--ease-fluid);
@@ -340,6 +399,9 @@ async function onSwitchAccount() {
   .nav,
   .user-name {
     display: none;
+  }
+  .mobile-only {
+    display: block;
   }
   .cta-sm,
   .icon-btn {

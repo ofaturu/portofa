@@ -25,10 +25,17 @@ const editTitle = ref('');
 const editSummary = ref('');
 const editDescription = ref('');
 const editCategory = ref<WorkCategory>('web-software-iot');
+const editStatus = ref<'published' | 'draft'>('published');
+const editCoverUrl = ref<string | undefined>(undefined);
+const uploadingCover = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const errorMsg = ref('');
 const categoryOptions = CATEGORY_LIST.map((c) => ({ label: c.label, value: c.slug }));
+const statusOptions = [
+  { label: 'published (Tampil publik)', value: 'published' },
+  { label: 'draft (Pribadi)', value: 'draft' },
+];
 
 async function loadMine() {
   loading.value = true;
@@ -74,8 +81,33 @@ function startEdit(w: WorkItem) {
   editSummary.value = w.summary;
   editDescription.value = w.description;
   editCategory.value = w.category;
+  editStatus.value = w.status === 'draft' ? 'draft' : 'published';
+  editCoverUrl.value = w.coverImageUrl;
   notice.value = '';
   errorMsg.value = '';
+}
+
+async function onCoverFileChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  uploadingCover.value = true;
+  errorMsg.value = '';
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await $fetch<ApiResponse<{ coverUrl: string }>>(`${apiBase}/media/upload`, {
+      method: 'POST',
+      body: fd,
+      credentials: 'include',
+    });
+    editCoverUrl.value = res.data.coverUrl;
+    notice.value = 'Gambar cover baru siap disimpan.';
+  } catch (err: any) {
+    errorMsg.value = err?.data?.error?.message || 'Gagal mengunggah cover baru.';
+  } finally {
+    uploadingCover.value = false;
+  }
 }
 
 async function saveEdit(id: string) {
@@ -90,6 +122,8 @@ async function saveEdit(id: string) {
         summary: editSummary.value.trim(),
         description: editDescription.value.trim(),
         category: editCategory.value,
+        status: editStatus.value,
+        coverImageUrl: editCoverUrl.value,
       },
     });
     editingId.value = null;
@@ -193,6 +227,17 @@ async function saveEdit(id: string) {
               <span class="field-label">Kategori</span>
               <CustomSelect v-model="editCategory" :options="categoryOptions" aria-label="Kategori karya" />
             </div>
+          </div>
+          <div class="row">
+            <div class="field-group">
+              <span class="field-label">Status Publikasi</span>
+              <CustomSelect v-model="editStatus" :options="statusOptions" aria-label="Status karya" />
+            </div>
+            <label>
+              <span>Ganti Gambar Cover (opsional)</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="input" @change="onCoverFileChange" />
+              <small v-if="uploadingCover" class="text-muted">Mengunggah gambar...</small>
+            </label>
           </div>
           <label>
             <span>Ringkasan Singkat</span>

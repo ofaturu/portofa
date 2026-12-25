@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { CATEGORY_LIST } from '@portofa/shared';
+import { CATEGORY_LIST, type ApiResponse, type CategoryMeta } from '@portofa/shared';
 
 defineProps<{
   selectedCategory: string;
   searchQuery: string;
   sortBy: 'trending' | 'latest' | 'top';
 }>();
+
+const apiBase = useApiBase();
+const { data: catRes } = await useAsyncData('portofa-categories', () =>
+  $fetch<ApiResponse<CategoryMeta[]>>(`${apiBase}/categories`),
+);
+const categories = computed(() => (catRes.value?.data?.length ? catRes.value.data : CATEGORY_LIST));
 
 const emit = defineEmits<{
   'update:selectedCategory': [value: string];
@@ -35,7 +41,7 @@ const sortOptions = [
         Semua
       </button>
       <button
-        v-for="cat in CATEGORY_LIST"
+        v-for="cat in categories"
         :key="cat.slug"
         type="button"
         role="tab"

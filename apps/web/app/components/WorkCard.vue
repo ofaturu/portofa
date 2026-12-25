@@ -32,8 +32,30 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
         loading="lazy"
         class="cover-img"
       />
-      <div v-else class="cover-placeholder" aria-hidden="true">
-        <span class="cover-monogram mono">{{ work.title.slice(0, 2).toUpperCase() }}</span>
+      <div v-else class="cover-placeholder" :data-cat="work.category" aria-hidden="true">
+        <div class="cover-icon-box">
+          <svg v-if="work.category === 'game-indie'" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="7" width="20" height="11" rx="5" stroke="currentColor" stroke-width="1.7" />
+            <path d="M7 12.5H10M8.5 11V14M15.5 11.5H15.6M17.5 13.5H17.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <svg v-else-if="work.category === 'illustration-3d'" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" stroke="currentColor" stroke-width="1.7" />
+            <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+          <svg v-else-if="work.category === 'photography'" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M4 8H7L9 5H15L17 8H20V19H4V8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+            <circle cx="12" cy="13.5" r="3" stroke="currentColor" stroke-width="1.7" />
+          </svg>
+          <svg v-else-if="work.category === 'ui-ux-design'" width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+            <rect x="13" y="4" width="7" height="16" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+            <rect x="4" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+          </svg>
+          <svg v-else width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7" />
+            <path d="M8 20H16M12 18V20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </div>
       </div>
       <span class="cat-badge mono">{{ categoryInfo?.shortLabel || work.category }}</span>
     </div>
@@ -52,7 +74,13 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
       </div>
 
       <div class="meta">
-        <span class="author">{{ work.authorName }}</span>
+        <NuxtLink
+          :to="`/creators/${encodeURIComponent(work.authorId || work.authorName)}`"
+          class="author"
+          @click.stop
+        >
+          {{ work.authorName }}
+        </NuxtLink>
         <div class="actions-right">
           <span class="rating mono tnum">{{ work.rating.toFixed(1) }}/5</span>
           <UpvoteButton
@@ -113,14 +141,19 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
 .cover-placeholder {
   display: grid;
   place-items: center;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.2) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
-.cover-monogram {
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  opacity: 0.35;
+.cover-icon-box {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--elev-low);
+  display: grid;
+  place-items: center;
+  color: var(--heading);
 }
 
 .cat-badge {
@@ -202,6 +235,14 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
 .author {
   color: var(--heading);
   font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px dashed transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.author:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .actions-right {

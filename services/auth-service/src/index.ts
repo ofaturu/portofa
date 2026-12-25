@@ -80,6 +80,18 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
   res.cookie('portofa_refresh', refreshToken, { ...baseOpts, maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
 
+let profileColsReady = false;
+async function ensureProfileColumns() {
+  if (profileColsReady) return;
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN bio VARCHAR(320) NULL');
+  } catch {}
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN portfolio_url VARCHAR(300) NULL');
+  } catch {}
+  profileColsReady = true;
+}
+
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -232,8 +244,9 @@ app.get('/me', async (req: Request, res: Response) => {
       return;
     }
 
+    await ensureProfileColumns();
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, name, email, role, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, role, bio, portfolio_url, created_at FROM users WHERE id = ? LIMIT 1',
       [claims.sub],
     );
     if (rows.length === 0) {
@@ -249,6 +262,66 @@ app.get('/me', async (req: Request, res: Response) => {
         name: String(row.name),
         email: String(row.email),
         role: String(row.role) as UserRole,
+        bio: row.bio ? String(row.bio) : undefined,
+        portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
+        createdAt: new Date(row.created_at).toISOString(),
+      },
+    });
+  } catch {
+    res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN', message: 'Token tidak valid.' } });
+  }
+});
+
+app.patch('/me', async (req: Request, res: Response) => {
+  const token =
+    (req.cookies?.portofa_access as string | undefined) ||
+    req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (!token) {
+    res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Belum login.' } });
+    return;
+  }
+  try {
+    const claims = jwt.verify(token, ACCESS_SECRET) as TokenClaims;
+    await ensureProfileColumns();
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 320) : '';
+    const rawUrl = typeof req.body?.portfolioUrl === 'string' ? req.body.portfolioUrl.trim() : '';
+    if (name.length < 2) {
+      res.status(400).json({ success: false, error: { code: 'INVALID_NAME', message: 'Nama minimal 2 karakter.' } });
+      return;
+    }
+    let portfolioUrl: string | null = null;
+    if (rawUrl) {
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          portfolioUrl = parsed.toString();
+        }
+      } catch {
+        res.status(400).json({ success: false, error: { code: 'INVALID_URL', message: 'URL portofolio harus http/https.' } });
+        return;
+      }
+    }
+    await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ? WHERE id = ?', [
+      name,
+      bio || null,
+      portfolioUrl,
+      claims.sub,
+    ]);
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, name, email, role, bio, portfolio_url, created_at FROM users WHERE id = ? LIMIT 1',
+      [claims.sub],
+    );
+    const row = rows[0]!;
+    res.json({
+      success: true,
+      data: {
+        id: String(row.id),
+        name: String(row.name),
+        email: String(row.email),
+        role: String(row.role) as UserRole,
+        bio: row.bio ? String(row.bio) : undefined,
+        portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
         createdAt: new Date(row.created_at).toISOString(),
       },
     });

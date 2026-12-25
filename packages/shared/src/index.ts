@@ -30,6 +30,8 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  bio?: string;
+  portfolioUrl?: string;
   createdAt?: string;
 }
 
@@ -97,6 +99,7 @@ export interface WorkItem {
   hasBookmarked?: boolean;
   devlogs: DevlogItem[];
   comments: CommentItem[];
+  status?: 'draft' | 'published' | 'archived';
   createdAt: string;
 }
 

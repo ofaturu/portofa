@@ -67,16 +67,30 @@ async function invalidateWorksCache(): Promise<void> {
   await scanAndDel(redis, 'portofa:cache:works:*');
 }
 
-async function fetchWorks(viewerKey = 'anon', slugOrId?: string): Promise<WorkItem[]> {
+async function isValidCategory(slug: string): Promise<boolean> {
+  if (WORK_CATEGORIES.includes(slug as WorkCategory)) return true;
+  try {
+    const [rows] = await showcasePool.query<mysql.RowDataPacket[]>('SELECT slug FROM categories WHERE slug = ? LIMIT 1', [slug]);
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWorks(viewerKey = 'anon', slugOrId?: string, includeDraftsForAuthor?: string): Promise<WorkItem[]> {
   const [workRows] = await showcasePool.query<mysql.RowDataPacket[]>(
     slugOrId
       ? `SELECT id, slug, author_id, author_name, category, title, summary, description,
-                tags, metadata, external_url, repo_url, cover_image_url, created_at
-         FROM works WHERE status = 'published' AND (slug = ? OR id = ?) LIMIT 1`
-      : `SELECT id, slug, author_id, author_name, category, title, summary, description,
-                tags, metadata, external_url, repo_url, cover_image_url, created_at
-         FROM works WHERE status = 'published' ORDER BY created_at DESC`,
-    slugOrId ? [slugOrId, slugOrId] : [],
+                tags, metadata, external_url, repo_url, cover_image_url, status, created_at
+         FROM works WHERE (status = 'published' OR author_id = ?) AND (slug = ? OR id = ?) LIMIT 1`
+      : includeDraftsForAuthor
+        ? `SELECT id, slug, author_id, author_name, category, title, summary, description,
+                  tags, metadata, external_url, repo_url, cover_image_url, status, created_at
+           FROM works WHERE author_id = ? ORDER BY created_at DESC`
+        : `SELECT id, slug, author_id, author_name, category, title, summary, description,
+                  tags, metadata, external_url, repo_url, cover_image_url, status, created_at
+           FROM works WHERE status = 'published' ORDER BY created_at DESC`,
+    slugOrId ? [includeDraftsForAuthor || '', slugOrId, slugOrId] : includeDraftsForAuthor ? [includeDraftsForAuthor] : [],
   );
   if (workRows.length === 0) return [];
 
@@ -200,6 +214,7 @@ async function fetchWorks(viewerKey = 'anon', slugOrId?: string): Promise<WorkIt
       hasBookmarked: bookmarkedSet.has(id),
       devlogs,
       comments,
+      status: (row.status ? String(row.status) : 'published') as 'draft' | 'published' | 'archived',
       createdAt: createdAtDate.toISOString(),
     };
   });
@@ -247,7 +262,7 @@ app.get('/works', async (req: Request, res: Response) => {
     }
   }
 
-  let list = await fetchWorks(viewer);
+  let list = await fetchWorks(viewer, undefined, mine && authUserId ? authUserId : undefined);
   if (bookmarked) list = list.filter((w) => w.hasBookmarked);
   if (mine) list = authUserId ? list.filter((w) => w.authorId === authUserId) : [];
   if (category && category !== 'all') list = list.filter((w) => w.category === category);
@@ -308,9 +323,8 @@ app.post('/works', async (req: Request, res: Response) => {
     return;
   }
 
-  const category: WorkCategory = WORK_CATEGORIES.includes(payload.category as WorkCategory)
-    ? (payload.category as WorkCategory)
-    : 'web-software-iot';
+  const rawCat = typeof payload.category === 'string' ? payload.category.trim() : '';
+  const category = (rawCat && (await isValidCategory(rawCat)) ? rawCat : 'web-software-iot') as WorkCategory;
   const workId = randomUUID();
   const authorId = String(req.headers['x-user-id'] || randomUUID());
   const authorName = String(req.headers['x-user-name'] || payload.authorName?.trim() || 'Kreator Portofa');
@@ -401,11 +415,13 @@ app.patch('/works/:id', async (req: Request, res: Response) => {
     return;
   }
 
-  const { title, summary, description, category } = req.body as {
+  const { title, summary, description, category, status, coverImageUrl } = req.body as {
     title?: string;
     summary?: string;
     description?: string;
     category?: WorkCategory;
+    status?: 'draft' | 'published' | 'archived';
+    coverImageUrl?: string;
   };
 
   const updates: string[] = [];
@@ -422,9 +438,17 @@ app.patch('/works/:id', async (req: Request, res: Response) => {
     updates.push('description = ?');
     values.push(description.trim());
   }
-  if (category && WORK_CATEGORIES.includes(category)) {
+  if (category && (await isValidCategory(String(category)))) {
     updates.push('category = ?');
     values.push(category);
+  }
+  if (status && ['draft', 'published'].includes(status)) {
+    updates.push('status = ?');
+    values.push(status);
+  }
+  if (typeof coverImageUrl === 'string' && coverImageUrl.startsWith('/uploads/')) {
+    updates.push('cover_image_url = ?');
+    values.push(coverImageUrl);
   }
 
   if (updates.length === 0) {
@@ -436,7 +460,7 @@ app.patch('/works/:id', async (req: Request, res: Response) => {
   await showcasePool.query(`UPDATE works SET ${updates.join(', ')} WHERE id = ?`, values);
   await invalidateWorksCache();
 
-  const updated = (await fetchWorks(userId, String(work.id)))[0];
+  const updated = (await fetchWorks(userId, String(work.id), userId))[0];
   res.json({ success: true, data: updated });
 });
 

@@ -28,8 +28,17 @@ const { data: trendingRes } = await useAsyncData('portofa-trending', () =>
 );
 
 const works = computed(() => worksRes.value?.data || []);
+const visibleCount = ref(12);
+const visibleWorks = computed(() => works.value.slice(0, visibleCount.value));
 const trending = computed(() => trendingRes.value?.data || []);
 const spotlight = computed(() => trending.value[0] || works.value[0] || null);
+const secondaryTrending = computed(() =>
+  trending.value.length > 1 ? trending.value.slice(1, 4) : trending.value.slice(0, 3),
+);
+
+watch([selectedCategory, sortBy, searchQuery], () => {
+  visibleCount.value = 12;
+});
 
 function onSearchSubmit() {
   refresh();
@@ -93,14 +102,14 @@ watch(searchQuery, () => {
 
         <aside id="trending" class="leaderboard card">
           <div class="lb-head">
-            <h2>Trending Saat Ini (Top 3)</h2>
-            <span class="mono lb-sub">time-decay</span>
+            <h2>{{ trending.length > 1 ? 'Trending Berikutnya' : 'Trending Saat Ini' }}</h2>
+            <span class="mono lb-sub">{{ trending.length > 1 ? '#2 sampai #4' : 'time-decay' }}</span>
           </div>
           <hr class="divider" />
-          <ol v-if="trending.length" class="lb-list">
-            <li v-for="(item, idx) in trending.slice(0, 3)" :key="item.id">
+          <ol v-if="secondaryTrending.length" class="lb-list">
+            <li v-for="(item, idx) in secondaryTrending" :key="item.id">
               <NuxtLink :to="`/works/${item.slug}`" class="lb-item">
-                <span class="lb-rank mono tnum">0{{ idx + 1 }}</span>
+                <span class="lb-rank mono tnum">0{{ trending.length > 1 ? idx + 2 : idx + 1 }}</span>
                 <span class="lb-title">{{ item.title }}</span>
                 <span class="lb-score mono tnum">{{ item.trendingScore }}</span>
               </NuxtLink>
@@ -138,9 +147,16 @@ watch(searchQuery, () => {
         <button type="button" class="btn btn-secondary reset-btn" @click="resetFilters">Reset Filter</button>
       </div>
 
-      <div v-else class="grid">
-        <WorkCard v-for="work in works" :key="work.id" :work="work" />
-      </div>
+      <template v-else>
+        <div class="grid">
+          <WorkCard v-for="work in visibleWorks" :key="work.id" :work="work" />
+        </div>
+        <div v-if="works.length > visibleCount" class="load-more-wrap">
+          <button type="button" class="btn btn-secondary" @click="visibleCount += 12">
+            Muat Lebih Banyak ({{ works.length - visibleCount }} lainnya)
+          </button>
+        </div>
+      </template>
     </section>
   </div>
 </template>
@@ -389,6 +405,11 @@ watch(searchQuery, () => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--s-xl);
+}
+.load-more-wrap {
+  margin-top: var(--s-xl);
+  display: flex;
+  justify-content: center;
 }
 
 .skeleton {

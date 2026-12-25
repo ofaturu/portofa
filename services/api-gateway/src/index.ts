@@ -254,13 +254,95 @@ app.get('/api/v1/health', async (_req, res) => {
   });
 });
 
-app.get('/api/v1/categories', (_req, res) => {
-  const response: ApiResponse<typeof CATEGORY_LIST> = {
-    success: true,
-    data: CATEGORY_LIST,
-    meta: { total: CATEGORY_LIST.length, source: 'shared' },
-  };
-  res.json(response);
+app.get('/api/v1/categories', async (_req, res) => {
+  try {
+    const [rows] = await showcasePool.query<any[]>(
+      'SELECT slug, label, short_label, accent FROM categories ORDER BY sort_order ASC, created_at ASC',
+    );
+    if (rows.length > 0) {
+      const list = rows.map((r) => ({
+        slug: String(r.slug),
+        label: String(r.label),
+        shortLabel: String(r.short_label),
+        accent: String(r.accent),
+      }));
+      res.json({ success: true, data: list, meta: { total: list.length, source: 'mysql' } });
+      return;
+    }
+  } catch {
+    // Tabel categories belum dibuat, pakai fallback statis
+  }
+  res.json({ success: true, data: CATEGORY_LIST, meta: { total: CATEGORY_LIST.length, source: 'shared' } });
+});
+
+app.get('/api/v1/creators/:id', async (req, res) => {
+  const key = decodeURIComponent(String(req.params.id || '')).trim();
+  if (!key) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_CREATOR', message: 'Identitas kreator tidak valid.' } });
+    return;
+  }
+  try {
+    const worksResp = await fetch(`${SHOWCASE_SERVICE_URL}/works`);
+    const worksJson = (await worksResp.json()) as { data?: any[] };
+    const allWorks = Array.isArray(worksJson.data) ? worksJson.data : [];
+    const creatorWorks = allWorks.filter(
+      (w) => String(w.authorId || '') === key || String(w.authorName || '').toLowerCase() === key.toLowerCase(),
+    );
+
+    let profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string } | null = null;
+    const mysqlMod = await import('mysql2/promise');
+    const authPool = mysqlMod.createPool({
+      host: process.env.MYSQL_HOST || '127.0.0.1',
+      port: Number(process.env.MYSQL_PORT || 3306),
+      user: process.env.DB_AUTH_USER || 'portofa_auth_u',
+      password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
+      database: 'portofa_auth',
+      connectionLimit: 2,
+      allowPublicKeyRetrieval: true,
+    } as any);
+    try {
+      const [uRows] = await authPool.query<any[]>(
+        'SELECT id, name, role, bio, portfolio_url FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
+        [key, key],
+      );
+      if (uRows.length > 0) {
+        const u = uRows[0]!;
+        profile = {
+          id: String(u.id),
+          name: String(u.name),
+          role: String(u.role),
+          bio: u.bio ? String(u.bio) : undefined,
+          portfolioUrl: u.portfolio_url ? String(u.portfolio_url) : undefined,
+        };
+      }
+    } catch {
+      const [uRows] = await authPool.query<any[]>(
+        'SELECT id, name, role FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
+        [key, key],
+      );
+      if (uRows.length > 0) {
+        profile = { id: String(uRows[0]!.id), name: String(uRows[0]!.name), role: String(uRows[0]!.role) };
+      }
+    } finally {
+      await authPool.end();
+    }
+
+    if (!profile && creatorWorks.length === 0) {
+      res.status(404).json({ success: false, error: { code: 'CREATOR_NOT_FOUND', message: 'Kreator tidak ditemukan.' } });
+      return;
+    }
+
+    const fallbackName = creatorWorks[0]?.authorName || key;
+    res.json({
+      success: true,
+      data: {
+        profile: profile || { id: creatorWorks[0]?.authorId || key, name: fallbackName, role: 'creator' },
+        works: creatorWorks,
+      },
+    });
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: { code: 'CREATOR_FETCH_FAILED', message: err?.message || 'Gagal memuat profil kreator.' } });
+  }
 });
 
 // Auth Service Proxy

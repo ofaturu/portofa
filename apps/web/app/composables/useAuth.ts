@@ -52,5 +52,15 @@ export function useAuth() {
     }
   }
 
-  return { user, authReady, fetchMe, login, register, logout };
+  async function updateProfile(payload: { name: string; bio?: string; portfolioUrl?: string }) {
+    const res = await $fetch<ApiResponse<AuthUser>>(`${apiBase}/auth/me`, {
+      method: 'PATCH',
+      body: payload,
+      credentials: 'include',
+    });
+    user.value = res.data;
+    return res.data;
+  }
+
+  return { user, authReady, fetchMe, login, register, logout, updateProfile };
 }
