@@ -168,7 +168,7 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
   }
 }
 
-// Scalar Dark Mode API Docs (/api/v1/docs & /docs) — bisa dimatikan dengan ENABLE_SWAGGER=false
+// Scalar Dark Mode API Docs (/api/v1/docs & /docs), bisa dimatikan dengan ENABLE_SWAGGER=false
 if (process.env.ENABLE_SWAGGER !== 'false') {
   app.get('/api/v1/openapi.json', (_req, res) => {
     res.json(openApiSpec);

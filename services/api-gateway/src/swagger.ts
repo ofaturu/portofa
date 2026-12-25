@@ -46,7 +46,7 @@ export const openApiSpec = {
     },
     responses: {
       TooManyRequests: {
-        description: '429 Too Many Requests — sertakan header Retry-After (detik)',
+        description: '429 Too Many Requests: sertakan header Retry-After (detik)',
         headers: {
           'Retry-After': { schema: { type: 'integer', example: 42 } },
         },
@@ -57,7 +57,7 @@ export const openApiSpec = {
         },
       },
       Unauthorized: {
-        description: '401 Unauthorized — cookie HttpOnly atau Bearer token tidak valid',
+        description: '401 Unauthorized: cookie HttpOnly atau Bearer token tidak valid',
         content: {
           'application/json': {
             schema: { $ref: '#/components/schemas/UnauthorizedError' },

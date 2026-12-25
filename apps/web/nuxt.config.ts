@@ -18,7 +18,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'id', 'data-theme': 'dark' },
-      title: 'Portofa — Showcase Works, Share the Process',
+      title: 'Portofa | Showcase Works, Share the Process',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         {

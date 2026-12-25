@@ -58,7 +58,7 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-002',
     slug: 'karsa-design-system',
-    title: 'Karsa UI — Design System Mode Gelap',
+    title: 'Karsa UI: Design System Mode Gelap',
     category: 'ui-ux-design',
     summary:
       'Sistem komponen Figma dan token warna aksesibel (WCAG AA) khusus aplikasi kreatif dan dashboard developer.',
