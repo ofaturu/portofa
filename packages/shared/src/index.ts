@@ -126,3 +126,33 @@ export interface ApiResponse<T> {
     message: string;
   };
 }
+
+export function parseJson<T>(val: unknown, fallback: T): T {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return val as T;
+}
+
+export function calcTrendingScore(upvotes: number, rating: number, commentCount: number, createdAt: Date): number {
+  const ageHours = Math.max(1, (Date.now() - createdAt.getTime()) / 3_600_000);
+  const raw = upvotes * 1.0 + rating * 2.5 + commentCount * 1.5;
+  return Number(((raw / Math.pow(ageHours + 2, 0.35)) * 2.2).toFixed(1));
+}
+
+export async function scanAndDel(
+  redis: { scan: (cursor: string, ...args: any[]) => Promise<[string, string[]]>; del: (...keys: string[]) => Promise<number> },
+  pattern: string,
+): Promise<void> {
+  let cursor = '0';
+  do {
+    const [next, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+    cursor = next;
+    if (keys.length > 0) await redis.del(...keys);
+  } while (cursor !== '0');
+}

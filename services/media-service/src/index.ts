@@ -77,9 +77,9 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
   }
 
   try {
-    // Sharp membaca metadata dengan batas piksel untuk mencegah image bomb
-    const instance = sharp(req.file.buffer, { limitInputPixels: MAX_PIXELS });
-    const meta = await instance.metadata();
+    // Satu pipeline sharp + clone() agar buffer tidak didekode 3 kali
+    const base = sharp(req.file.buffer, { limitInputPixels: MAX_PIXELS }).rotate();
+    const meta = await base.metadata();
     if (!meta.width || !meta.height) {
       res.status(400).json({
         success: false,
@@ -93,17 +93,10 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
     const thumbFilename = `${baseId}_thumb.webp`;
 
     // Tanpa .withMetadata() sehingga EXIF & lokasi GPS otomatis di-strip
-    const mainInfo = await sharp(req.file.buffer, { limitInputPixels: MAX_PIXELS })
-      .rotate()
-      .resize({ width: 1600, withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toFile(path.join(UPLOAD_DIR, filename));
-
-    await sharp(req.file.buffer, { limitInputPixels: MAX_PIXELS })
-      .rotate()
-      .resize({ width: 640, withoutEnlargement: true })
-      .webp({ quality: 75 })
-      .toFile(path.join(UPLOAD_DIR, thumbFilename));
+    const [mainInfo] = await Promise.all([
+      base.clone().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(path.join(UPLOAD_DIR, filename)),
+      base.clone().resize({ width: 640, withoutEnlargement: true }).webp({ quality: 75 }).toFile(path.join(UPLOAD_DIR, thumbFilename)),
+    ]);
 
     const result: MediaUploadResult = {
       filename,
@@ -124,10 +117,11 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
   }
 });
 
+const IS_PROD = process.env.NODE_ENV === 'production';
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 app.delete('/internal/media/:filename', async (req: Request, res: Response) => {
-  if (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN) {
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
     res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
     return;
   }

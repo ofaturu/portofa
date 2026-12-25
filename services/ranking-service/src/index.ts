@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from 'express';
 import mysql from 'mysql2/promise';
 import { Redis } from 'ioredis';
-import { CATEGORY_LIST, type DevlogItem, type WorkCategory, type WorkItem } from '@portofa/shared';
+import { CATEGORY_LIST, calcTrendingScore, parseJson, type DevlogItem, type WorkCategory, type WorkItem } from '@portofa/shared';
 
 const app = express();
 const PORT = Number(process.env.PORT || 4005);
@@ -40,24 +40,6 @@ redis.on('error', (err: Error) => {
 });
 
 app.use(express.json({ limit: '256kb' }));
-
-function parseJson<T>(val: unknown, fallback: T): T {
-  if (val === null || val === undefined) return fallback;
-  if (typeof val === 'string') {
-    try {
-      return JSON.parse(val) as T;
-    } catch {
-      return fallback;
-    }
-  }
-  return val as T;
-}
-
-function calcTrendingScore(upvotes: number, rating: number, commentCount: number, createdAt: Date): number {
-  const ageHours = Math.max(1, (Date.now() - createdAt.getTime()) / 3_600_000);
-  const raw = upvotes * 1.0 + rating * 2.5 + commentCount * 1.5;
-  return Number(((raw / Math.pow(ageHours + 2, 0.35)) * 2.2).toFixed(1));
-}
 
 async function recalcWorkScore(workId: string): Promise<{ category: WorkCategory; trendingScore: number } | null> {
   const [wRows] = await showcasePool.query<mysql.RowDataPacket[]>(
@@ -113,10 +95,11 @@ app.get('/health', async (_req, res) => {
   }
 });
 
+const IS_PROD = process.env.NODE_ENV === 'production';
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 app.post('/internal/recalc/:workId', async (req: Request, res: Response) => {
-  if (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN) {
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
     res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
     return;
   }

@@ -9,6 +9,7 @@ import { openApiSpec } from './swagger.js';
 import { createAdminRouter } from './admin.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
@@ -139,6 +140,7 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
     };
     if (req.headers.cookie) headers.cookie = req.headers.cookie;
     if (req.headers.authorization) headers.authorization = req.headers.authorization;
+    if (req.ip) headers['x-forwarded-for'] = req.ip;
     if (req.user) {
       headers['x-user-id'] = req.user.id;
       headers['x-user-name'] = req.user.name;

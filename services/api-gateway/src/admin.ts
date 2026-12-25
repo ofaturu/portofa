@@ -250,8 +250,13 @@ export function createAdminRouter(serviceUrls: {
     await Promise.all([
       interactionPool.query('DELETE FROM work_upvotes WHERE work_id = ?', [id]),
       interactionPool.query('DELETE FROM work_comments WHERE work_id = ?', [id]),
+      interactionPool.query('DELETE FROM work_ratings WHERE work_id = ?', [id]),
+      interactionPool.query('DELETE FROM work_bookmarks WHERE work_id = ?', [id]),
+      interactionPool.query('DELETE FROM work_reports WHERE work_id = ?', [id]),
+      interactionPool.query('DELETE FROM creator_inquiries WHERE work_id = ?', [id]).catch(() => {}),
       redis.zrem('portofa:ranking:trending:all', id),
       redis.zrem(`portofa:ranking:trending:${category}`, id),
+      redis.del(`portofa:views:${id}`),
       invalidateWorksCache(),
     ]);
 

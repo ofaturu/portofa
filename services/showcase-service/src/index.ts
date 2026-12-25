@@ -6,6 +6,9 @@ import { randomUUID } from 'node:crypto';
 import {
   CATEGORY_LIST,
   WORK_CATEGORIES,
+  calcTrendingScore,
+  parseJson,
+  scanAndDel,
   type CreateWorkPayload,
   type DevlogItem,
   type WorkCategory,
@@ -13,6 +16,7 @@ import {
 } from '@portofa/shared';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4002);
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
 
@@ -59,58 +63,57 @@ redis.on('error', (err: Error) => {
 
 app.use(express.json({ limit: '2mb' }));
 
-function parseJson<T>(val: unknown, fallback: T): T {
-  if (val === null || val === undefined) return fallback;
-  if (typeof val === 'string') {
-    try {
-      return JSON.parse(val) as T;
-    } catch {
-      return fallback;
-    }
-  }
-  return val as T;
-}
-
-function calcTrendingScore(upvotes: number, rating: number, commentCount: number, createdAt: Date): number {
-  const ageHours = Math.max(1, (Date.now() - createdAt.getTime()) / 3_600_000);
-  const raw = upvotes * 1.0 + rating * 2.5 + commentCount * 1.5;
-  return Number(((raw / Math.pow(ageHours + 2, 0.35)) * 2.2).toFixed(1));
-}
-
 async function invalidateWorksCache(): Promise<void> {
-  const keys = await redis.keys('portofa:cache:works:*');
-  if (keys.length > 0) await redis.del(...keys);
+  await scanAndDel(redis, 'portofa:cache:works:*');
 }
 
-async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
+async function fetchWorks(viewerKey = 'anon', slugOrId?: string): Promise<WorkItem[]> {
   const [workRows] = await showcasePool.query<mysql.RowDataPacket[]>(
-    `SELECT id, slug, author_id, author_name, category, title, summary, description,
-            tags, metadata, external_url, repo_url, cover_image_url, created_at
-     FROM works WHERE status = 'published' ORDER BY created_at DESC`,
+    slugOrId
+      ? `SELECT id, slug, author_id, author_name, category, title, summary, description,
+                tags, metadata, external_url, repo_url, cover_image_url, created_at
+         FROM works WHERE status = 'published' AND (slug = ? OR id = ?) LIMIT 1`
+      : `SELECT id, slug, author_id, author_name, category, title, summary, description,
+                tags, metadata, external_url, repo_url, cover_image_url, created_at
+         FROM works WHERE status = 'published' ORDER BY created_at DESC`,
+    slugOrId ? [slugOrId, slugOrId] : [],
   );
   if (workRows.length === 0) return [];
 
-  const [devlogRows] = await showcasePool.query<mysql.RowDataPacket[]>(
-    `SELECT id, work_id, title, version_tag, content, created_at FROM devlogs ORDER BY created_at DESC`,
-  );
-  const [upvoteRows] = await interactionPool.query<mysql.RowDataPacket[]>(
-    `SELECT work_id, COUNT(*) AS cnt, SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS viewer_voted
-     FROM work_upvotes GROUP BY work_id`,
-    [viewerKey],
-  );
-  const [commentRows] = await interactionPool.query<mysql.RowDataPacket[]>(
-    `SELECT id, work_id, author_name, body, created_at FROM work_comments WHERE status = 'visible' ORDER BY created_at DESC`,
-  );
-  const [ratingRows] = await interactionPool.query<mysql.RowDataPacket[]>(
-    `SELECT work_id, AVG(score) AS avg_s, COUNT(*) AS cnt,
-            MAX(CASE WHEN user_id = ? THEN score ELSE 0 END) AS viewer_score
-     FROM work_ratings GROUP BY work_id`,
-    [viewerKey],
-  );
-  const [bookmarkRows] = await interactionPool.query<mysql.RowDataPacket[]>(
-    `SELECT work_id FROM work_bookmarks WHERE user_id = ?`,
-    [viewerKey],
-  );
+  const workIds = workRows.map((w) => String(w.id));
+  const placeholders = workIds.map(() => '?').join(',');
+
+  const [[devlogRows], [upvoteRows], [commentRows], [ratingRows], [bookmarkRows], viewValues] = await Promise.all([
+    showcasePool.query<mysql.RowDataPacket[]>(
+      `SELECT id, work_id, title, version_tag, content, created_at FROM devlogs WHERE work_id IN (${placeholders}) ORDER BY created_at DESC`,
+      workIds,
+    ),
+    interactionPool.query<mysql.RowDataPacket[]>(
+      `SELECT work_id, COUNT(*) AS cnt, SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS viewer_voted
+       FROM work_upvotes WHERE work_id IN (${placeholders}) GROUP BY work_id`,
+      [viewerKey, ...workIds],
+    ),
+    interactionPool.query<mysql.RowDataPacket[]>(
+      `SELECT id, work_id, author_name, body, created_at FROM work_comments WHERE status = 'visible' AND work_id IN (${placeholders}) ORDER BY created_at DESC`,
+      workIds,
+    ),
+    interactionPool.query<mysql.RowDataPacket[]>(
+      `SELECT work_id, AVG(score) AS avg_s, COUNT(*) AS cnt,
+              MAX(CASE WHEN user_id = ? THEN score ELSE 0 END) AS viewer_score
+       FROM work_ratings WHERE work_id IN (${placeholders}) GROUP BY work_id`,
+      [viewerKey, ...workIds],
+    ),
+    interactionPool.query<mysql.RowDataPacket[]>(
+      `SELECT work_id FROM work_bookmarks WHERE user_id = ? AND work_id IN (${placeholders})`,
+      [viewerKey, ...workIds],
+    ),
+    redis.mget(...workIds.map((id) => `portofa:views:${id}`)).catch(() => [] as (string | null)[]),
+  ]);
+
+  const viewsMap = new Map<string, number>();
+  workIds.forEach((id, idx) => {
+    viewsMap.set(id, Number(viewValues[idx] || 0));
+  });
 
   const devlogsMap = new Map<string, DevlogItem[]>();
   for (const r of devlogRows) {
@@ -191,7 +194,7 @@ async function fetchWorks(viewerKey = 'anon'): Promise<WorkItem[]> {
       rating: rInfo.avg,
       ratingCount: rInfo.count,
       userRating: rInfo.userRating,
-      views: 0,
+      views: viewsMap.get(id) ?? 0,
       trendingScore,
       hasUpvoted: vote.hasUpvoted,
       hasBookmarked: bookmarkedSet.has(id),
@@ -278,8 +281,8 @@ app.get('/works', async (req: Request, res: Response) => {
 
 app.get('/works/:slug', async (req: Request, res: Response) => {
   const viewer = String(req.headers['x-user-id'] || req.ip || 'anon');
-  const all = await fetchWorks(viewer);
-  const work = all.find((w) => w.slug === req.params.slug || w.id === req.params.slug);
+  const rows = await fetchWorks(viewer, String(req.params.slug));
+  const work = rows[0];
   if (!work) {
     res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
     return;
@@ -433,7 +436,7 @@ app.patch('/works/:id', async (req: Request, res: Response) => {
   await showcasePool.query(`UPDATE works SET ${updates.join(', ')} WHERE id = ?`, values);
   await invalidateWorksCache();
 
-  const updated = (await fetchWorks(userId)).find((w) => w.id === String(work.id));
+  const updated = (await fetchWorks(userId, String(work.id)))[0];
   res.json({ success: true, data: updated });
 });
 

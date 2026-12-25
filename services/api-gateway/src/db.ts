@@ -3,6 +3,9 @@ import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import {
   CATEGORY_LIST,
+  calcTrendingScore,
+  parseJson,
+  scanAndDel,
   type CommentItem,
   type DevlogItem,
   type WorkCategory,
@@ -47,24 +50,6 @@ redis.on('error', (err: Error) => {
   console.error('[redis] error:', err.message);
 });
 
-export function parseJson<T>(value: unknown, fallback: T): T {
-  if (value === null || value === undefined) return fallback;
-  if (typeof value === 'string') {
-    try {
-      return JSON.parse(value) as T;
-    } catch {
-      return fallback;
-    }
-  }
-  return value as T;
-}
-
-export function calcTrendingScore(upvotes: number, rating: number, commentCount: number, createdAt: Date): number {
-  const ageHours = Math.max(1, (Date.now() - createdAt.getTime()) / 3_600_000);
-  const raw = upvotes * 1.0 + rating * 2.5 + commentCount * 1.5;
-  return Number(((raw / Math.pow(ageHours + 2, 0.35)) * 2.2).toFixed(1));
-}
-
 export async function syncWorkScoreToRedis(work: Pick<WorkItem, 'id' | 'category' | 'trendingScore'>): Promise<void> {
   await Promise.all([
     redis.zadd('portofa:ranking:trending:all', work.trendingScore, work.id),
@@ -73,10 +58,7 @@ export async function syncWorkScoreToRedis(work: Pick<WorkItem, 'id' | 'category
 }
 
 export async function invalidateWorksCache(): Promise<void> {
-  const keys = await redis.keys('portofa:cache:works:*');
-  if (keys.length > 0) {
-    await redis.del(...keys);
-  }
+  await scanAndDel(redis, 'portofa:cache:works:*');
 }
 
 export async function fetchWorkItemsFromDb(viewerKey = 'anon'): Promise<WorkItem[]> {
