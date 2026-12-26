@@ -32,7 +32,7 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
         loading="lazy"
         class="cover-img"
       />
-      <div v-else class="cover-placeholder" :data-cat="work.category" aria-hidden="true">
+      <div v-else class="cover-placeholder" :data-cat="work.category" :style="{ '--cat-accent': work.coverAccent }" aria-hidden="true">
         <div class="cover-icon-box">
           <svg v-if="work.category === 'game-indie'" width="22" height="22" viewBox="0 0 24 24" fill="none">
             <rect x="2" y="7" width="20" height="11" rx="5" stroke="currentColor" stroke-width="1.7" />
@@ -141,8 +141,10 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
 .cover-placeholder {
   display: grid;
   place-items: center;
-  background-image: radial-gradient(rgba(148, 163, 184, 0.2) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-image:
+    radial-gradient(circle at 82% 22%, color-mix(in srgb, var(--cat-accent, #fe6601) 20%, transparent), transparent 56%),
+    radial-gradient(rgba(148, 163, 184, 0.2) 1px, transparent 1px);
+  background-size: 100% 100%, 16px 16px;
 }
 
 .cover-icon-box {

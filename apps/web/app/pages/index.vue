@@ -2,6 +2,7 @@
 import { type ApiResponse, type WorkItem } from '@portofa/shared';
 
 const apiBase = useApiBase();
+const reqHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const selectedCategory = ref<string>('all');
 const searchQuery = ref<string>('');
 const sortBy = ref<'trending' | 'latest' | 'top'>('trending');
@@ -12,6 +13,8 @@ const { data: worksRes, pending, error, refresh } = await useAsyncData(
   'portofa-works',
   () =>
     $fetch<ApiResponse<WorkItem[]>>(`${apiBase}/works`, {
+      credentials: 'include',
+      headers: reqHeaders,
       query: {
         category: selectedCategory.value,
         q: searchQuery.value || undefined,
@@ -57,6 +60,9 @@ watch(searchQuery, () => {
   searchTimer = setTimeout(() => {
     refresh();
   }, 350);
+});
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer);
 });
 </script>
 

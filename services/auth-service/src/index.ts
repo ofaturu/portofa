@@ -9,6 +9,8 @@ import type { AuthLoginPayload, AuthRegisterPayload, AuthUser, UserRole } from '
 
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
+const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
@@ -20,6 +22,9 @@ const ACCESS_EXPIRES = process.env.JWT_ACCESS_EXPIRES || '15m';
 const REFRESH_EXPIRES = process.env.JWT_REFRESH_EXPIRES || '7d';
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
 const COOKIE_SAME_SITE = (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || 'http://localhost:8041/api/v1/auth/google/callback';
 
 const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -322,6 +327,11 @@ app.patch('/me', async (req: Request, res: Response) => {
     }
 
     if (hasAvatarField) {
+      const [prevRows] = await pool.query<mysql.RowDataPacket[]>(
+        'SELECT avatar_url FROM users WHERE id = ? LIMIT 1',
+        [claims.sub],
+      );
+      const prevAvatar = prevRows[0]?.avatar_url ? String(prevRows[0].avatar_url) : '';
       await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ?, avatar_url = ? WHERE id = ?', [
         name,
         bio || null,
@@ -329,6 +339,13 @@ app.patch('/me', async (req: Request, res: Response) => {
         nextAvatarUrl ?? null,
         claims.sub,
       ]);
+      if (prevAvatar && prevAvatar !== nextAvatarUrl && prevAvatar.startsWith('/uploads/')) {
+        const baseName = prevAvatar.replace('/uploads/', '').replace(/_thumb\.webp$/, '.webp');
+        fetch(`${MEDIA_SERVICE_URL}/internal/media/${encodeURIComponent(baseName)}`, {
+          method: 'DELETE',
+          headers: INTERNAL_TOKEN ? { 'x-internal-token': INTERNAL_TOKEN } : undefined,
+        }).catch(() => {});
+      }
     } else {
       await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ? WHERE id = ?', [
         name,
@@ -357,6 +374,127 @@ app.patch('/me', async (req: Request, res: Response) => {
     });
   } catch {
     res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN', message: 'Token tidak valid.' } });
+  }
+});
+
+app.get('/google', async (req: Request, res: Response) => {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+    res.redirect('/login?sso_error=' + encodeURIComponent('Google SSO belum dikonfigurasi di server.'));
+    return;
+  }
+  const role: UserRole = req.query.role === 'player' ? 'player' : 'creator';
+  const state = randomUUID();
+  await redis.set(`portofa:oauth:state:${state}`, JSON.stringify({ role }), 'EX', 300);
+
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: GOOGLE_REDIRECT_URI,
+    response_type: 'code',
+    scope: 'openid email profile',
+    state,
+    prompt: 'select_account',
+  });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+app.get('/google/callback', async (req: Request, res: Response) => {
+  const errParam = typeof req.query.error === 'string' ? req.query.error : '';
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+
+  if (errParam || !code || !state) {
+    res.redirect('/login?sso_error=' + encodeURIComponent('Login Google dibatalkan atau gagal.'));
+    return;
+  }
+
+  const stateRaw = await redis.get(`portofa:oauth:state:${state}`);
+  if (!stateRaw) {
+    res.redirect('/login?sso_error=' + encodeURIComponent('Sesi login Google kedaluwarsa. Coba lagi.'));
+    return;
+  }
+  await redis.del(`portofa:oauth:state:${state}`);
+
+  let defaultRole: UserRole = 'creator';
+  try {
+    const parsed = JSON.parse(stateRaw) as { role?: UserRole };
+    if (parsed.role === 'player') defaultRole = 'player';
+  } catch {}
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: GOOGLE_REDIRECT_URI,
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenRes.ok || !tokenData.access_token) {
+      res.redirect('/login?sso_error=' + encodeURIComponent('Gagal memverifikasi token Google.'));
+      return;
+    }
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = (await userRes.json()) as {
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+      picture?: string;
+    };
+    const email = profile.email?.trim().toLowerCase() || '';
+    if (!email || profile.email_verified === false) {
+      res.redirect('/login?sso_error=' + encodeURIComponent('Email Google tidak terverifikasi.'));
+      return;
+    }
+
+    await ensureProfileColumns();
+    const [existing] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, created_at FROM users WHERE email = ? LIMIT 1',
+      [email],
+    );
+
+    let authUser: AuthUser;
+    if (existing.length > 0) {
+      const row = existing[0]!;
+      let avatarUrl = row.avatar_url ? String(row.avatar_url) : undefined;
+      if (!avatarUrl && profile.picture) {
+        avatarUrl = profile.picture;
+        await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [avatarUrl, String(row.id)]);
+      }
+      authUser = {
+        id: String(row.id),
+        name: String(row.name),
+        email: String(row.email),
+        role: String(row.role) as UserRole,
+        bio: row.bio ? String(row.bio) : undefined,
+        portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
+        avatarUrl,
+        createdAt: new Date(row.created_at).toISOString(),
+      };
+    } else {
+      const id = randomUUID();
+      const name = (profile.name?.trim() || email.split('@')[0] || 'Pengguna Google').slice(0, 100);
+      const passwordHash = await bcrypt.hash(randomUUID(), 10);
+      const avatarUrl = profile.picture || undefined;
+      await pool.query(
+        'INSERT INTO users (id, name, email, password_hash, role, avatar_url) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, name, email, passwordHash, defaultRole, avatarUrl || null],
+      );
+      authUser = { id, name, email, role: defaultRole, avatarUrl };
+    }
+
+    const { accessToken, refreshToken } = issueTokens(authUser);
+    setAuthCookies(res, accessToken, refreshToken);
+    res.redirect('/');
+  } catch (err: any) {
+    console.error('[auth-service][google-callback]', err?.message || err);
+    res.redirect('/login?sso_error=' + encodeURIComponent('Terjadi kesalahan saat masuk dengan Google.'));
   }
 });
 

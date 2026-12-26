@@ -17,6 +17,7 @@
     "dev:gateway": "npm run dev -w @portofa/api-gateway",
     "build": "npm run build -w @portofa/shared && npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:smoke": "node --test tests/smoke.test.mjs",
     "lint": "eslint . --ext .ts,.vue",
     "format": "prettier --write ."
   },

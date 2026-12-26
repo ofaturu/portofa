@@ -150,12 +150,19 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
     const upstream = await fetch(url, {
       method: req.method,
       headers,
+      redirect: 'manual',
       body: ['GET', 'HEAD'].includes(req.method) ? undefined : JSON.stringify(req.body ?? {}),
     });
 
     const setCookies = upstream.headers.getSetCookie?.() || [];
     if (setCookies.length > 0) {
       res.setHeader('set-cookie', setCookies);
+    }
+
+    const location = upstream.headers.get('location');
+    if (upstream.status >= 300 && upstream.status < 400 && location) {
+      res.redirect(upstream.status, location);
+      return;
     }
 
     const text = await upstream.text();

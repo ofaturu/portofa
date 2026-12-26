@@ -83,6 +83,7 @@ export interface WorkItem {
   authorId?: string;
   authorName: string;
   authorRole: UserRole;
+  authorAvatarUrl?: string;
   coverImageUrl?: string;
   coverAccent: string;
   coverPattern: string;

@@ -42,6 +42,17 @@ const interactionPool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 } as mysql.PoolOptions);
 
+const authPool = mysql.createPool({
+  host: process.env.MYSQL_HOST || '127.0.0.1',
+  port: Number(process.env.MYSQL_PORT || 3306),
+  user: process.env.DB_AUTH_USER || 'portofa_auth_u',
+  password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
+  database: 'portofa_auth',
+  waitForConnections: true,
+  connectionLimit: 5,
+  allowPublicKeyRetrieval: true,
+} as mysql.PoolOptions);
+
 const redis = new Redis({
   host: process.env.REDIS_HOST || '127.0.0.1',
   port: Number(process.env.REDIS_PORT || 6379),
@@ -129,6 +140,23 @@ async function fetchWorks(viewerKey = 'anon', slugOrId?: string, includeDraftsFo
     viewsMap.set(id, Number(viewValues[idx] || 0));
   });
 
+  const authorIds = [...new Set(workRows.map((w) => String(w.author_id)))];
+  const avatarMap = new Map<string, string>();
+  if (authorIds.length > 0) {
+    try {
+      const authorPh = authorIds.map(() => '?').join(',');
+      const [uRows] = await authPool.query<mysql.RowDataPacket[]>(
+        `SELECT id, avatar_url FROM users WHERE id IN (${authorPh}) AND avatar_url IS NOT NULL`,
+        authorIds,
+      );
+      for (const u of uRows) {
+        if (u.avatar_url) avatarMap.set(String(u.id), String(u.avatar_url));
+      }
+    } catch {
+      // Abaikan jika kolom avatar_url belum ada
+    }
+  }
+
   const devlogsMap = new Map<string, DevlogItem[]>();
   for (const r of devlogRows) {
     const k = String(r.work_id);
@@ -197,6 +225,7 @@ async function fetchWorks(viewerKey = 'anon', slugOrId?: string, includeDraftsFo
       authorId: String(row.author_id),
       authorName: String(row.author_name),
       authorRole: 'creator',
+      authorAvatarUrl: avatarMap.get(String(row.author_id)),
       coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : undefined,
       coverAccent: catMeta.accent,
       coverPattern: `linear-gradient(135deg, #0a0a0a 0%, #141414 55%, ${catMeta.accent} 100%)`,

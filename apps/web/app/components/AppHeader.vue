@@ -73,6 +73,7 @@ async function onSwitchAccount() {
     <div class="container topbar-inner">
       <div class="left">
         <NuxtLink to="/" class="logo" aria-label="Portofa Beranda" @click="closeAll">
+          <img src="/favicon.png" alt="" width="24" height="24" class="logo-mark" aria-hidden="true" />
           <span class="logo-name">Portofa</span>
         </NuxtLink>
 
@@ -231,8 +232,16 @@ async function onSwitchAccount() {
 .logo {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   color: var(--heading);
   margin-right: var(--s-sm);
+}
+
+.logo-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 
 .logo-name {
