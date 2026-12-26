@@ -11,8 +11,22 @@ export function useAuth() {
         credentials: 'include',
       });
       user.value = res.success ? res.data : null;
-    } catch {
-      user.value = null;
+    } catch (err: any) {
+      const status = err?.statusCode || err?.response?.status;
+      if (status === 401) {
+        try {
+          const refRes = await $fetch<ApiResponse<{ user: AuthUser }>>(`${apiBase}/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+          user.value = refRes.success ? refRes.data.user : null;
+          return user.value;
+        } catch {
+          user.value = null;
+        }
+      } else {
+        user.value = null;
+      }
     } finally {
       authReady.value = true;
     }

@@ -4,6 +4,7 @@ import { CATEGORY_LIST, type ApiResponse, type WorkItem } from '@portofa/shared'
 const route = useRoute();
 const router = useRouter();
 const apiBase = useApiBase();
+const reqHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { user, fetchMe } = useAuth();
 const slug = computed(() => String(route.params.slug));
 
@@ -12,7 +13,10 @@ onMounted(() => {
 });
 
 const { data: res, error, refresh } = await useAsyncData(`work-${slug.value}`, () =>
-  $fetch<ApiResponse<WorkItem>>(`${apiBase}/works/${slug.value}`, { credentials: 'include' }),
+  $fetch<ApiResponse<WorkItem>>(`${apiBase}/works/${slug.value}`, {
+    credentials: 'include',
+    headers: reqHeaders,
+  }),
 );
 
 const work = computed(() => res.value?.data);
@@ -46,6 +50,7 @@ function onUpvoteUpdated(payload: { upvotes: number; hasUpvoted: boolean; trendi
 
 async function submitComment(payload: { authorName?: string; body: string }) {
   if (!work.value || payload.body.trim().length < 3 || submittingComment.value) return;
+  interactionError.value = '';
   submittingComment.value = true;
   try {
     await $fetch(`${apiBase}/works/${work.value.id}/comments`, {
@@ -57,6 +62,8 @@ async function submitComment(payload: { authorName?: string; body: string }) {
       },
     });
     await refresh();
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Gagal mengirim komentar.';
   } finally {
     submittingComment.value = false;
   }
@@ -64,6 +71,7 @@ async function submitComment(payload: { authorName?: string; body: string }) {
 
 async function submitDevlog(payload: { title: string; versionTag?: string; content: string }) {
   if (!work.value || payload.title.length < 3 || payload.content.length < 5) return;
+  interactionError.value = '';
   submittingDevlog.value = true;
   try {
     await $fetch(`${apiBase}/works/${work.value.id}/devlogs`, {
@@ -72,6 +80,8 @@ async function submitDevlog(payload: { title: string; versionTag?: string; conte
       body: payload,
     });
     await refresh();
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Gagal menambahkan devlog.';
   } finally {
     submittingDevlog.value = false;
   }
@@ -79,6 +89,7 @@ async function submitDevlog(payload: { title: string; versionTag?: string; conte
 
 async function deleteWork() {
   if (!work.value || deleting.value) return;
+  interactionError.value = '';
   deleting.value = true;
   try {
     await $fetch(`${apiBase}/works/${work.value.id}`, {
@@ -86,6 +97,8 @@ async function deleteWork() {
       credentials: 'include',
     });
     await router.push('/');
+  } catch (err: any) {
+    interactionError.value = err?.data?.error?.message || 'Gagal menghapus karya.';
   } finally {
     deleting.value = false;
   }
@@ -220,13 +233,16 @@ async function submitReport() {
 
       <aside class="side-col">
         <div class="card section sticky">
-          <div class="author-box">
+          <NuxtLink
+            :to="`/creators/${encodeURIComponent(work.authorId || work.authorName)}`"
+            class="author-box"
+          >
             <div class="avatar mono">{{ work.authorName.slice(0, 1).toUpperCase() }}</div>
             <div>
               <strong class="author-name">{{ work.authorName }}</strong>
               <div class="muted mono" style="font-size: 12px">{{ work.authorRole }}</div>
             </div>
-          </div>
+          </NuxtLink>
 
           <UpvoteButton
             :work-id="work.id"

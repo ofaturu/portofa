@@ -2,6 +2,7 @@
 import {
   CATEGORY_LIST,
   type ApiResponse,
+  type CategoryMeta,
   type MediaUploadResult,
   type WorkCategory,
   type WorkItem,
@@ -34,7 +35,15 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const submitting = ref(false);
 const errorMsg = ref('');
 
-const categoryOptions = CATEGORY_LIST.map((c) => ({ label: c.label, value: c.slug }));
+const { data: catRes } = await useAsyncData('portofa-categories-submit', () =>
+  $fetch<ApiResponse<CategoryMeta[]>>(`${apiBase}/categories`),
+);
+const categoryOptions = computed(() =>
+  (catRes.value?.data?.length ? catRes.value.data : CATEGORY_LIST).map((c) => ({
+    label: c.label,
+    value: c.slug,
+  })),
+);
 
 const metaLabels = computed(() => {
   switch (category.value) {
@@ -53,6 +62,10 @@ const metaLabels = computed(() => {
 
 async function uploadFile(file: File) {
   errorMsg.value = '';
+  if (file.size > 8 * 1024 * 1024) {
+    errorMsg.value = 'Ukuran gambar cover maksimal 8 MB.';
+    return;
+  }
   uploading.value = true;
   try {
     const form = new FormData();

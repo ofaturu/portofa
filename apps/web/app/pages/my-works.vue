@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CATEGORY_LIST, type ApiResponse, type WorkCategory, type WorkItem } from '@portofa/shared';
+import { CATEGORY_LIST, type ApiResponse, type CategoryMeta, type WorkCategory, type WorkItem } from '@portofa/shared';
 
 useHead({ title: 'Karya Saya | Portofa' });
 const apiBase = useApiBase();
@@ -31,7 +31,15 @@ const uploadingCover = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const errorMsg = ref('');
-const categoryOptions = CATEGORY_LIST.map((c) => ({ label: c.label, value: c.slug }));
+const { data: catRes } = await useAsyncData('portofa-categories-mine', () =>
+  $fetch<ApiResponse<CategoryMeta[]>>(`${apiBase}/categories`),
+);
+const categoryOptions = computed(() =>
+  (catRes.value?.data?.length ? catRes.value.data : CATEGORY_LIST).map((c) => ({
+    label: c.label,
+    value: c.slug,
+  })),
+);
 const statusOptions = [
   { label: 'published (Tampil publik)', value: 'published' },
   { label: 'draft (Pribadi)', value: 'draft' },
