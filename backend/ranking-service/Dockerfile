@@ -3,14 +3,14 @@ WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/package.json
-COPY services/ranking-service/package.json ./services/ranking-service/package.json
+COPY backend/ranking-service/package.json ./backend/ranking-service/package.json
 
 RUN npm ci --workspace=@portofa/shared --workspace=@portofa/ranking-service --include-workspace-root
 
 COPY packages/shared ./packages/shared
 RUN npm run build -w @portofa/shared
 
-COPY services/ranking-service ./services/ranking-service
+COPY backend/ranking-service ./backend/ranking-service
 RUN npm run build -w @portofa/ranking-service
 
 FROM node:lts-slim AS runtime
@@ -20,14 +20,14 @@ ENV PORT=4005
 
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json ./packages/shared/package.json
-COPY services/ranking-service/package.json ./services/ranking-service/package.json
+COPY backend/ranking-service/package.json ./backend/ranking-service/package.json
 
 RUN npm ci --omit=dev --ignore-scripts --workspace=@portofa/shared --workspace=@portofa/ranking-service --include-workspace-root \
     && npm cache clean --force
 
 COPY --from=builder --chown=node:node /app/packages/shared/dist ./packages/shared/dist
-COPY --from=builder --chown=node:node /app/services/ranking-service/dist ./services/ranking-service/dist
+COPY --from=builder --chown=node:node /app/backend/ranking-service/dist ./backend/ranking-service/dist
 
 USER node
 EXPOSE 4005
-CMD ["node", "services/ranking-service/dist/index.js"]
+CMD ["node", "backend/ranking-service/dist/index.js"]

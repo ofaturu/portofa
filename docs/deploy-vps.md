@@ -38,7 +38,9 @@ chmod 600 /opt/portofa/.env
   NODE_ENV=production
   COOKIE_SECURE=true
   ALLOWED_ORIGINS=https://portofa.domainkamu.com
+  GOOGLE_REDIRECT_URI=https://portofa.domainkamu.com/api/v1/auth/google/callback
   ```
+- Jika mengaktifkan **Google SSO**, isi juga `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`, lalu daftarkan callback URL di Google Cloud Console.
 - Ganti seluruh placeholder `GANTI_*` dengan string acak kuat (`openssl rand -hex 32`).
 
 ---
@@ -65,7 +67,7 @@ curl -s http://127.0.0.1:8041/api/v1/health
 | `portofa-mysql` | `400m` | `innodb_buffer_pool_size=128M`, `performance_schema=OFF` |
 | `portofa-redis` | `128m` | `--maxmemory 96mb --maxmemory-policy allkeys-lru` |
 | `portofa-web` | `256m` | Nuxt SSR Nitro (`USER node`) |
-| `portofa-api-gateway` | `256m` | Express Gateway + Swagger |
+| `portofa-api-gateway` | `256m` | Express Gateway + Scalar API Docs |
 | `portofa-media-service` | `256m` | Sharp WebP |
 | `portofa-auth-service` | `192m` | JWT & bcryptjs |
 | `portofa-showcase-service` | `192m` | CRUD & devlog |

@@ -34,20 +34,20 @@ flowchart LR
 
 ## Struktur Monorepo (`npm Workspaces`)
 
-- **`apps/web/`**: Frontend **Nuxt 3/4 + TypeScript** (SSR + Dark/Light Theme dengan transisi *Radial Wipe*):
-  - Halaman: `/`, `/works/[slug]`, `/submit` (*Drag & Drop WebP*), `/my-works` (kelola & edit karya), `/saved` (koleksi bookmark), `/login` (indikator error spesifik email/password), `/register` (pilihan peran kiri-kanan & progres password 3 tahap), dan `/admin` (Backend Console).
-  - Komponen utama: `AppHeader`, `CategoryTabs`, `WorkCard`, `UpvoteButton` (*optimistic update* + rollback `429 Retry-After`), `ExifMetaPanel`, `DevlogArticle`, dan `PlaytestSessionCard`.
+- **`frontend/`**: Frontend **Nuxt 4 + TypeScript** (SSR + Dark/Light Theme, halaman 404 *word-decode* dengan partikel interaktif, serta ikon/favicon Portofa):
+  - Halaman: `/`, `/works/[slug]`, `/creators/[id]` (profil publik kreator), `/submit` (*Drag & Drop WebP*), `/my-works` (kelola karya & kotak pesan kolaborasi masuk), `/saved` (koleksi bookmark), `/settings` (tema, profil, upload + crop foto profil maks 1 MB), `/login` & `/register` (email/password + **Google SSO**), dan `/admin` (Backend Console).
+  - Komponen utama: `AppHeader`, `CategoryTabs`, `WorkCard`, `UpvoteButton` (*optimistic update* + rollback `429 Retry-After`), `StarRatingSlider`, `ExifMetaPanel`, `DevlogArticle`, `CustomSelect`, dan `PlaytestSessionCard` (kartu **Hubungi Kreator**).
   - Footer menampilkan status API, tautan `/admin`, dan `/docs` khusus saat login sebagai `admin`.
-- **`services/`**: 6 microservices **Express.js + TypeScript**:
-  - `api-gateway` (`:4000`): Verifikasi JWT terpusat, CORS ketat (`ALLOWED_ORIGINS`), rate limit Redis (`429` + `Retry-After`), proxy layanan, **Scalar API Reference Dark Mode** (`/docs` & `/api/v1/docs`), dan Admin Console API (`/api/v1/admin/*`).
-  - `auth-service` (`:4001`): Registrasi, login (`bcryptjs`) dengan kode error spesifik (`EMAIL_NOT_FOUND` / `WRONG_PASSWORD`), JWT Access + Refresh cookie `HttpOnly`, token rotation, dan Redis token blacklist.
-  - `showcase-service` (`:4002`): CRUD karya lintas 5 kategori (`metadata JSON`), validasi URL `http/https`, devlog pemilik karya, cache-aside Redis, dan trigger event `work.deleted`.
-  - `media-service` (`:4003`): Validasi *magic bytes* (PNG/JPEG/WebP), proteksi *image bomb*, konversi **Sharp** ke WebP + thumbnail, otomatis *strip* EXIF GPS, dan proteksi endpoint internal via `INTERNAL_SERVICE_TOKEN`.
-  - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1-5`, komentar, bookmark, laporan konten, serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
+- **`backend/`**: 6 microservices **Express.js + TypeScript**:
+  - `api-gateway` (`:4000`): Verifikasi JWT terpusat, CORS ketat (`ALLOWED_ORIGINS`), rate limit Redis (`429` + `Retry-After`), proxy layanan (termasuk redirect OAuth), **Scalar API Reference Dark Mode** (`/docs` & `/api/v1/docs`), dan Admin Console API (`/api/v1/admin/*` termasuk CRUD kategori, kelola karya, hapus user & komentar).
+  - `auth-service` (`:4001`): Registrasi, login (`bcryptjs`), **Google OAuth2 SSO** (`/google` & `/google/callback`), profil & avatar pengguna (`/me`), JWT Access + Refresh cookie `HttpOnly`, token rotation, dan Redis token blacklist.
+  - `showcase-service` (`:4002`): CRUD karya lintas kategori dinamis (`metadata JSON`), validasi URL `http/https`, devlog pemilik karya, cache-aside Redis (`SCAN`), dan trigger event `work.deleted`.
+  - `media-service` (`:4003`): Validasi *magic bytes* (PNG/JPEG/WebP), proteksi *image bomb*, batas upload 8 MB (cover) / 1 MB (foto profil), konversi **Sharp** ke WebP + thumbnail, otomatis *strip* EXIF GPS, dan proteksi endpoint internal via `INTERNAL_SERVICE_TOKEN`.
+  - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1-5`, komentar, bookmark, laporan konten, pesan *Hubungi Kreator* (`/works/:id/contact` & `/inquiries/received`), serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
   - `ranking-service` (`:4005`): Skor *time-decay* di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
-- **`packages/shared/`**: Tipe data TypeScript terpusat (`@portofa/shared`).
+- **`packages/shared/`**: Tipe data dan helper bersama TypeScript (`@portofa/shared`).
 - **`infra/`**: Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), serta skrip [backup.sh](infra/scripts/backup.sh) dan [restore.sh](infra/scripts/restore.sh).
-- **`docs/`**: Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), [portofa-openapi.json](docs/openapi/portofa-openapi.json), [portofa-collection.json](docs/bruno/portofa-collection.json), [benchmark-redis.mjs](docs/benchmark-redis.mjs), dan [preview-web.html](docs/preview-web.html).
+- **`docs/`**: Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), [portofa-openapi.json](docs/openapi/portofa-openapi.json), [portofa-collection.json](docs/bruno/portofa-collection.json), dan [benchmark-redis.mjs](docs/benchmark-redis.mjs).
 
 ---
 
