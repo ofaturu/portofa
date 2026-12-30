@@ -4,12 +4,12 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-001',
     slug: 'senja-di-stasiun-pixel',
-    title: 'Senja di Stasiun: Pixel Platformer',
+    title: 'Dusk at the Station: Pixel Platformer',
     category: 'game-indie',
     summary:
-      'Game platformer 2D bergaya pixel-art tentang perjalanan kurir malam melintasi stasiun kereta tua di Nusantara.',
+      'A pixel-art 2D platformer following a night courier crossing historic railway stations.',
     description:
-      'Dikembangkan dengan Godot 4 menggunakan shader pencahayaan 2D ringan agar tetap berjalan 60 FPS di browser WebGL. Fokus utama proyek ini adalah ritme lompatan yang responsif, transisi cuaca dinamis, dan dokumentasi devlog terbuka untuk komunitas.',
+      'Built with Godot 4 using lightweight 2D lighting shaders to maintain a steady 60 FPS in WebGL browsers. Focused on responsive jump feel, dynamic weather transitions, and open devlogs for the community.',
     authorName: 'Raka Pratama',
     authorRole: 'creator',
     coverAccent: '#FE6601',
@@ -32,15 +32,15 @@ export const SEED_WORKS: WorkItem[] = [
         id: 'd-001',
         title: 'Tuning Coyote Time & Jump Buffering',
         content:
-          'Menambahkan coyote time 110ms dan jump buffer 90ms sehingga kontrol lompatan di platform sempit terasa jauh lebih adil.',
+          'Added 110ms coyote time and a 90ms jump buffer so platforming on narrow ledges feels fair and responsive.',
         versionTag: 'v0.4.2',
         createdAt: '2026-12-19T14:20:00Z',
       },
       {
         id: 'd-002',
-        title: 'Optimasi Tileset & Kompresi Aset WebP',
+        title: 'Tileset Optimization & WebP Asset Compression',
         content:
-          'Menggabungkan atlas sprite dari 12 file terpisah menjadi 2 atlas WebP untuk memangkas draw call sebesar 40%.',
+          'Merged 12 separate sprite sheets into 2 WebP atlases, cutting draw calls by 40%.',
         versionTag: 'v0.4.0',
         createdAt: '2026-12-16T09:10:00Z',
       },
@@ -49,7 +49,7 @@ export const SEED_WORKS: WorkItem[] = [
       {
         id: 'c-001',
         authorName: 'Dina Kusuma',
-        body: 'Atmosfer lampu stasiunnya kuat banget! Mungkin bisa ditambah efek suara hujan pelan di menu awal.',
+        body: 'Love the station lighting atmosphere! Subtle rain ambience on the title screen would be a great touch.',
         createdAt: '2026-12-19T16:45:00Z',
       },
     ],
@@ -58,12 +58,12 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-002',
     slug: 'karsa-design-system',
-    title: 'Karsa UI: Design System Mode Gelap',
+    title: 'Karsa UI: Dark-First Design System',
     category: 'ui-ux-design',
     summary:
-      'Sistem komponen Figma dan token warna aksesibel (WCAG AA) khusus aplikasi kreatif dan dashboard developer.',
+      'An accessible (WCAG AA) Figma component library and color token system built for creative apps and developer dashboards.',
     description:
-      'Karsa UI menyusun 48 komponen atomik mulai dari button, badge, data table, hingga modal dialog dengan dukungan penuh kontras gelap berbasis slate dan emerald.',
+      'Karsa UI organizes 48 atomic components ranging from buttons and badges to data tables and modal dialogs, engineered around high-contrast slate and emerald dark surfaces.',
     authorName: 'Nadia Safitri',
     authorRole: 'creator',
     coverAccent: '#2E8B75',
@@ -82,9 +82,9 @@ export const SEED_WORKS: WorkItem[] = [
     devlogs: [
       {
         id: 'd-003',
-        title: 'Audit Kontras Tombol Sekunder & Input Focus',
+        title: 'Contrast Audit for Secondary Buttons & Focus Rings',
         content:
-          'Meningkatkan rasio kontras border focus ring ke 4.7:1 agar nyaman dipakai pada monitor ruangan terang.',
+          'Raised the focus ring contrast ratio to 4.7:1 for better visibility in brightly lit workspaces.',
         versionTag: 'v1.2.0',
         createdAt: '2026-12-18T11:30:00Z',
       },
@@ -93,7 +93,7 @@ export const SEED_WORKS: WorkItem[] = [
       {
         id: 'c-002',
         authorName: 'Budi Santoso',
-        body: 'Hierarki tipografi Plus Jakarta Sans + JetBrains Mono ini rapi sekali untuk dashboard.',
+        body: 'The Plus Jakarta Sans + JetBrains Mono hierarchy looks super clean for dashboards.',
         createdAt: '2026-12-18T18:12:00Z',
       },
     ],
@@ -102,12 +102,12 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-003',
     slug: 'diorama-bengkel-cyberpunk',
-    title: 'Diorama Bengkel Malam (Isometric 3D)',
+    title: 'Night Workshop Diorama (Isometric 3D)',
     category: 'illustration-3d',
     summary:
-      'Render isometrik 3D bengkel robot kecil di sudut gang hujan dengan pencahayaan neon hangat dan dingin.',
+      'An isometric 3D render of a tiny robot repair shop tucked into a rainy alley with warm and cool neon lighting.',
     description:
-      'Dibuat sepenuhnya di Blender menggunakan Cycles (128 samples + OpenImageDenoise) dengan fokus pada material logam usang dan pantulan genangan air.',
+      'Modeled and rendered in Blender using Cycles (128 samples + OpenImageDenoise), focusing on weathered metal shaders and puddle reflections.',
     authorName: 'Fajar Nugroho',
     authorRole: 'creator',
     coverAccent: '#38BDF8',
@@ -125,9 +125,9 @@ export const SEED_WORKS: WorkItem[] = [
     devlogs: [
       {
         id: 'd-004',
-        title: 'Eksperimen Roughness Map & Neon Bounce',
+        title: 'Roughness Map & Neon Bounce Lighting Pass',
         content:
-          'Menurunkan intensity area light utama agar pantulan neon oranye di lantai basah lebih menonjol.',
+          'Lowered the key area light intensity so the orange neon reflections on the wet pavement stand out.',
         versionTag: 'render-03',
         createdAt: '2026-12-17T20:00:00Z',
       },
@@ -138,12 +138,12 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-004',
     slug: 'kabut-pagi-merbabu',
-    title: 'Kabut Pagi di Punggung Merbabu',
+    title: 'Morning Mist on Mount Merbabu Ridge',
     category: 'photography',
     summary:
-      'Rangkaian foto lanskap fajar di ketinggian 3.100 mdpl dengan metadata EXIF terkurasi dan lokasi GPS dibersihkan otomatis.',
+      'A dawn landscape series captured at 3,100m elevation with curated EXIF metadata and automatic GPS removal.',
     description:
-      'Seri foto ini menangkap transisi siluet bukit dan lautan awan tepat 15 menit sebelum matahari terbit. Seluruh aset gambar telah dikonversi ke WebP dan dibersihkan dari koordinat GPS.',
+      'This photo series captures shifting ridge silhouettes and a sea of clouds 15 minutes before sunrise. All images are optimized to WebP with GPS coordinates stripped.',
     authorName: 'Siti Aulia',
     authorRole: 'creator',
     coverAccent: '#F59E0B',
@@ -167,12 +167,12 @@ export const SEED_WORKS: WorkItem[] = [
   {
     id: 'w-005',
     slug: 'portofa-monitoring-iot',
-    title: 'Smart Node Sensor Suhu Ruang Server',
+    title: 'Smart Server Room Temperature Node',
     category: 'web-software-iot',
     summary:
-      'Dashboard pemantauan suhu & kelembapan real-time berbasis ESP32, Express.js, MySQL, dan grafik web ringan.',
+      'A real-time temperature and humidity monitoring dashboard powered by ESP32, Express.js, MySQL, and lightweight web charts.',
     description:
-      'Dirancang untuk ruang server laboratorium kampus agar dapat mendeteksi kenaikan suhu lebih cepat dengan notifikasi ambang batas dan arsitektur API modular.',
+      'Designed for campus server labs to detect thermal spikes early with threshold alerts and a modular REST API.',
     authorName: 'Arif Rahman',
     authorRole: 'creator',
     coverAccent: '#10B981',
@@ -191,9 +191,9 @@ export const SEED_WORKS: WorkItem[] = [
     devlogs: [
       {
         id: 'd-005',
-        title: 'Menambahkan Rate Limiting & Retry MQTT',
+        title: 'Adding Rate Limiting & MQTT Retry Logic',
         content:
-          'Mencegah lonjakan penulisan data ketika koneksi Wi-Fi laboratorium putus-nyambung.',
+          'Prevented write spikes whenever the lab Wi-Fi connection drops and reconnects.',
         versionTag: 'v0.9.1',
         createdAt: '2026-12-19T08:15:00Z',
       },
