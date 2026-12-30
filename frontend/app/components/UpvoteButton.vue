@@ -12,6 +12,7 @@ const emit = defineEmits<{
   updated: [payload: { upvotes: number; hasUpvoted: boolean; trendingScore: number }];
 }>();
 
+const { t } = useLocale();
 const apiBase = useApiBase();
 const busy = ref(false);
 const rateLimitMsg = ref('');
@@ -100,7 +101,7 @@ async function toggleUpvote() {
           stroke-linejoin="round"
         />
       </svg>
-      <span v-if="!compact">{{ localUpvoted ? 'Di-upvote' : 'Upvote Karya' }}</span>
+      <span v-if="!compact">{{ localUpvoted ? t('Di-upvote', 'Upvoted') : t('Upvote Karya', 'Upvote') }}</span>
       <span class="mono count">{{ localUpvotes }}</span>
     </button>
     <p v-if="rateLimitMsg" class="rl-msg" role="alert">{{ rateLimitMsg }}</p>

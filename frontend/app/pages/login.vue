@@ -1,9 +1,11 @@
 <script setup lang="ts">
-useHead({ title: 'Masuk | Portofa' });
 const { login } = useAuth();
+const { t } = useLocale();
 const apiBase = useApiBase();
 const route = useRoute();
 const router = useRouter();
+
+useHead({ title: computed(() => `${t('Masuk', 'Sign In')} | Portofa`) });
 
 const email = ref('');
 const password = ref('');
@@ -11,17 +13,54 @@ const showPassword = ref(false);
 const submitting = ref(false);
 const errorMsg = ref(typeof route.query.sso_error === 'string' ? route.query.sso_error : '');
 const errorField = ref<'email' | 'password' | null>(null);
+const shakingField = ref<'email' | 'password' | null>(null);
+
+let shakeTimer: ReturnType<typeof setTimeout> | null = null;
+let revertTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearTimers() {
+  if (shakeTimer) {
+    clearTimeout(shakeTimer);
+    shakeTimer = null;
+  }
+  if (revertTimer) {
+    clearTimeout(revertTimer);
+    revertTimer = null;
+  }
+}
+
+async function triggerShake(field: 'email' | 'password') {
+  clearTimers();
+  errorField.value = field;
+  shakingField.value = null;
+  await nextTick();
+  shakingField.value = field;
+
+  shakeTimer = setTimeout(() => {
+    shakingField.value = null;
+  }, 300);
+
+  revertTimer = setTimeout(() => {
+    errorField.value = null;
+  }, 3280);
+}
+
+onBeforeUnmount(clearTimers);
 
 watch(email, () => {
   if (errorField.value === 'email') {
+    clearTimers();
     errorField.value = null;
+    shakingField.value = null;
     errorMsg.value = '';
   }
 });
 
 watch(password, () => {
   if (errorField.value === 'password') {
+    clearTimers();
     errorField.value = null;
+    shakingField.value = null;
     errorMsg.value = '';
   }
 });
@@ -35,11 +74,13 @@ async function onSubmit() {
     await router.push('/');
   } catch (err: any) {
     const code = err?.data?.error?.code;
-    errorMsg.value = err?.data?.error?.message || 'Gagal masuk. Periksa email dan password.';
+    errorMsg.value =
+      err?.data?.error?.message ||
+      t('Gagal masuk. Periksa kembali email dan password Anda.', 'Sign-in failed. Please check your email and password.');
     if (code === 'EMAIL_NOT_FOUND') {
-      errorField.value = 'email';
+      void triggerShake('email');
     } else if (code === 'WRONG_PASSWORD') {
-      errorField.value = 'password';
+      void triggerShake('password');
     }
   } finally {
     submitting.value = false;
@@ -50,70 +91,91 @@ async function onSubmit() {
 <template>
   <div class="container auth-wrap">
     <div class="card auth-card">
-      <h1>Masuk ke Portofa</h1>
-      <p class="subtitle">Gunakan akun kreator atau player untuk mempublikasikan karya dan berinteraksi.</p>
+      <div class="auth-head">
+        <h1>{{ t('Masuk ke Portofa', 'Sign in to Portofa') }}</h1>
+        <p class="subtitle">
+          {{
+            t(
+              'Gunakan akun kreator atau player untuk mempublikasikan karya dan berinteraksi.',
+              'Use your creator or player account to publish works and join the community.',
+            )
+          }}
+        </p>
+      </div>
 
-      <div v-if="errorMsg" class="error-box" role="alert">{{ errorMsg }}</div>
+      <div v-if="errorMsg && !errorField" class="error-box" role="alert">{{ errorMsg }}</div>
 
       <form class="form" @submit.prevent="onSubmit">
-        <label for="login-email">
-          <span>Email</span>
+        <div class="field-block t-input-wrap" :class="{ 'is-error': errorField === 'email' }">
+          <label for="login-email" class="field-lbl">{{ t('Email', 'Email address') }}</label>
           <input
             id="login-email"
             v-model="email"
             type="email"
-            class="input"
-            :class="{ 'input-error': errorField === 'email' }"
-            placeholder="nama@email.com"
+            class="input t-input"
+            :class="{ 'is-error': errorField === 'email', 'is-shaking': shakingField === 'email' }"
+            placeholder="name@example.com"
             required
           />
-          <span v-if="errorField === 'email'" class="field-hint">Email ini belum terdaftar di Portofa.</span>
-        </label>
+          <span class="field-hint t-error-msg">
+            {{ t('Email ini belum terdaftar di Portofa.', 'No account found with this email.') }}
+          </span>
+        </div>
 
-        <label for="login-password">
-          <span>Password</span>
+        <div class="field-block t-input-wrap" :class="{ 'is-error': errorField === 'password' }">
+          <label for="login-password" class="field-lbl">Password</label>
           <div class="pw-wrap">
             <input
               id="login-password"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
-              class="input pw-input"
-              :class="{ 'input-error': errorField === 'password' }"
-              placeholder="Minimal 6 karakter"
+              class="input pw-input t-input"
+              :class="{ 'is-error': errorField === 'password', 'is-shaking': shakingField === 'password' }"
+              :placeholder="t('Minimal 6 karakter', 'At least 6 characters')"
               required
             />
             <button
               type="button"
               class="pw-toggle"
-              :aria-label="showPassword ? 'Sembunyikan password' : 'Lihat password'"
+              :aria-label="showPassword ? t('Sembunyikan password', 'Hide password') : t('Lihat password', 'Show password')"
               @click="showPassword = !showPassword"
             >
-              <svg v-if="showPassword" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M3 3L21 21M10.6 10.6A2 2 0 0 0 13.4 13.4M9.9 5.1A10.4 10.4 0 0 1 12 4.9c5.2 0 9.3 4.3 10.3 7.1a11.7 11.7 0 0 1-4.1 4.9M6.6 6.6A11.8 11.8 0 0 0 1.7 12c1 2.8 5.1 7.1 10.3 7.1 1.7 0 3.3-.4 4.7-1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-              <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M1.7 12C2.7 9.2 6.8 4.9 12 4.9S21.3 9.2 22.3 12c-1 2.8-5.1 7.1-10.3 7.1S2.7 14.8 1.7 12Z" stroke="currentColor" stroke-width="1.7"/>
-                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/>
-              </svg>
+              <span class="t-icon-swap" :data-state="showPassword ? 'b' : 'a'">
+                <svg class="t-icon" data-icon="a" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M1.7 12C2.7 9.2 6.8 4.9 12 4.9S21.3 9.2 22.3 12c-1 2.8-5.1 7.1-10.3 7.1S2.7 14.8 1.7 12Z" stroke="currentColor" stroke-width="1.7"/>
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/>
+                </svg>
+                <svg class="t-icon" data-icon="b" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 3L21 21M10.6 10.6A2 2 0 0 0 13.4 13.4M9.9 5.1A10.4 10.4 0 0 1 12 4.9c5.2 0 9.3 4.3 10.3 7.1a11.7 11.7 0 0 1-4.1 4.9M6.6 6.6A11.8 11.8 0 0 0 1.7 12c1 2.8 5.1 7.1 10.3 7.1 1.7 0 3.3-.4 4.7-1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+              </span>
             </button>
           </div>
-          <span v-if="errorField === 'password'" class="field-hint">Password tidak cocok dengan akun ini.</span>
-        </label>
+          <div class="pw-foot">
+            <span class="field-hint t-error-msg">
+              {{ t('Password tidak cocok dengan akun ini.', 'Incorrect password for this account.') }}
+            </span>
+            <NuxtLink to="/forgot-password" class="forgot-link">
+              {{ t('Lupa password?', 'Forgot password?') }}
+            </NuxtLink>
+          </div>
+        </div>
 
         <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting">
-          {{ submitting ? 'Memproses...' : 'Masuk' }}
+          {{ submitting ? t('Memproses...', 'Signing in...') : t('Masuk', 'Sign In') }}
         </button>
       </form>
 
-      <div class="sso-divider"><span>atau</span></div>
+      <div class="sso-divider"><span>{{ t('atau', 'or') }}</span></div>
 
       <a :href="`${apiBase}/auth/google`" class="btn btn-secondary google-btn">
         <img src="/images/google-logo.png" alt="" width="18" height="18" aria-hidden="true" />
-        <span>Masuk dengan Google</span>
+        <span>{{ t('Masuk dengan Google', 'Continue with Google') }}</span>
       </a>
 
       <p class="switch-link">
-        Belum punya akun? <NuxtLink to="/register">Daftar sekarang</NuxtLink>
+        {{ t('Belum punya akun?', "Don't have an account?") }}
+        <NuxtLink to="/register">{{ t('Daftar sekarang', 'Sign up') }}</NuxtLink>
       </p>
     </div>
   </div>
@@ -126,45 +188,53 @@ async function onSubmit() {
 }
 .auth-card {
   background: var(--surface);
-  padding: var(--s-2xl) var(--s-xl);
+  padding: 32px;
   box-shadow: var(--elev-high);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
-.auth-card h1 {
+.auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-head h1 {
   font-size: 26px;
   letter-spacing: -0.04em;
-  margin-bottom: var(--s-xs);
 }
 .subtitle {
-  color: var(--text);
-  margin-bottom: var(--s-xl);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 .error-box {
-  padding: var(--s-md);
+  padding: 12px 14px;
   border-radius: var(--r-md);
   background: rgba(239, 68, 68, 0.1);
   box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
   color: var(--danger-text);
-  margin-bottom: var(--s-lg);
   font-size: 13px;
 }
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--s-lg);
+  gap: 16px;
 }
-label {
+.field-block {
   display: flex;
   flex-direction: column;
-  gap: var(--s-xs);
+  gap: 6px;
+}
+.field-lbl {
   color: var(--heading);
   font-size: 13px;
-}
-.input-error {
-  box-shadow: 0 0 0 1.5px rgba(239, 68, 68, 0.75);
+  font-weight: 500;
 }
 .field-hint {
   font-size: 12px;
   color: var(--danger-text);
+  min-height: 16px;
 }
 .pw-wrap {
   position: relative;
@@ -191,15 +261,37 @@ label {
   color: var(--heading);
   background: var(--surface-soft);
 }
-.submit-btn {
+.pw-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.forgot-link {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  margin-left: auto;
+}
+.forgot-link:hover {
+  color: var(--heading);
+  text-decoration: underline;
+}
+.submit-btn,
+.google-btn {
   width: 100%;
   min-height: 44px;
+}
+.google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-sm);
 }
 .sso-divider {
   display: flex;
   align-items: center;
   gap: var(--s-sm);
-  margin: var(--s-md) 0;
   color: var(--text-muted);
   font-size: 12px;
 }
@@ -210,18 +302,10 @@ label {
   height: 1px;
   background: var(--hairline);
 }
-.google-btn {
-  width: 100%;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-sm);
-}
 .switch-link {
-  margin-top: var(--s-lg);
   text-align: center;
   font-size: 13px;
+  color: var(--text-muted);
 }
 .switch-link a {
   color: var(--heading);

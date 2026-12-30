@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { CATEGORY_LIST, type ApiResponse, type CategoryMeta, type WorkCategory, type WorkItem } from '@portofa/shared';
 
-useHead({ title: 'Karya Saya | Portofa' });
+const { t } = useLocale();
+useHead({ title: computed(() => `${t('Karya Saya', 'My Works')} | Portofa`) });
 const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
 
@@ -149,10 +150,10 @@ async function saveEdit(id: string) {
   <div class="container my-works-page">
     <div class="head-row">
       <div>
-        <h1>Karya Saya</h1>
-        <p class="subtitle">Kelola dan perbarui karya yang pernah kamu publikasikan di Portofa.</p>
+        <h1>{{ t('Karya Saya', 'My Works') }}</h1>
+        <p class="subtitle">{{ t('Kelola dan perbarui karya yang pernah kamu publikasikan di Portofa.', 'Manage and update works you have published on Portofa.') }}</p>
       </div>
-      <NuxtLink to="/submit" class="btn btn-primary">Publikasikan Karya</NuxtLink>
+      <NuxtLink to="/submit" class="btn btn-primary">{{ t('Publikasikan Karya', 'Publish a Work') }}</NuxtLink>
     </div>
 
     <div v-if="notice" class="alert ok" role="status">{{ notice }}</div>
@@ -161,8 +162,8 @@ async function saveEdit(id: string) {
     <section v-if="user && inquiries.length > 0" class="card inbox-section">
       <div class="inbox-head">
         <div>
-          <h2>Pesan Kolaborasi &amp; Rekrutmen Masuk ({{ inquiries.length }})</h2>
-          <p class="subtitle">Pesan dari pengunjung yang menekan tombol Hubungi Kreator pada karyamu.</p>
+          <h2>{{ t('Pesan Kolaborasi & Rekrutmen Masuk', 'Collaboration & Hiring Inquiries') }} ({{ inquiries.length }})</h2>
+          <p class="subtitle">{{ t('Pesan dari pengunjung yang menekan tombol Hubungi Kreator pada karyamu.', 'Messages sent via the Contact Creator button on your works.') }}</p>
         </div>
       </div>
       <div class="inbox-list">
@@ -176,32 +177,32 @@ async function saveEdit(id: string) {
             <span class="mono text-muted">{{ new Date(inq.createdAt).toLocaleString('id-ID') }}</span>
           </div>
           <p class="inbox-work">
-            Terkait karya:
+            {{ t('Terkait karya:', 'Related work:') }}
             <NuxtLink v-if="inq.workSlug" :to="`/works/${inq.workSlug}`">{{ inq.workTitle }}</NuxtLink>
             <span v-else>{{ inq.workTitle }}</span>
           </p>
           <p class="inbox-msg">{{ inq.message }}</p>
           <div class="inbox-actions">
             <a
-              :href="`mailto:${inq.senderEmail}?subject=${encodeURIComponent(`[Portofa] Balasan: ${inq.workTitle}`)}`"
+              :href="`mailto:${inq.senderEmail}?subject=${encodeURIComponent(`[Portofa] Reply: ${inq.workTitle}`)}`"
               class="btn btn-primary btn-sm"
             >
-              Balas via Email
+              {{ t('Balas via Email', 'Reply via Email') }}
             </a>
-            <button type="button" class="btn btn-secondary btn-sm" @click="deleteInquiry(inq.id)">Hapus</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="deleteInquiry(inq.id)">{{ t('Hapus', 'Delete') }}</button>
           </div>
         </article>
       </div>
     </section>
 
-    <div v-if="loading" class="card empty">Memuat karya kamu...</div>
+    <div v-if="loading" class="card empty">{{ t('Memuat karya kamu...', 'Loading your works...') }}</div>
     <div v-else-if="!user" class="card empty">
-      <p>Masuk terlebih dahulu untuk melihat dan mengelola karya milikmu.</p>
-      <NuxtLink to="/login" class="btn btn-primary">Masuk</NuxtLink>
+      <p>{{ t('Masuk terlebih dahulu untuk melihat dan mengelola karya milikmu.', 'Sign in to view and manage your works.') }}</p>
+      <NuxtLink to="/login" class="btn btn-primary">{{ t('Masuk', 'Sign In') }}</NuxtLink>
     </div>
     <div v-else-if="works.length === 0" class="card empty">
-      <p>Kamu belum mempublikasikan karya apa pun.</p>
-      <NuxtLink to="/submit" class="btn btn-primary">Publikasikan Karya Pertama</NuxtLink>
+      <p>{{ t('Kamu belum mempublikasikan karya apa pun.', "You haven't published any works yet.") }}</p>
+      <NuxtLink to="/submit" class="btn btn-primary">{{ t('Publikasikan Karya Pertama', 'Publish Your First Work') }}</NuxtLink>
     </div>
 
     <div v-else class="works-list">
@@ -220,8 +221,8 @@ async function saveEdit(id: string) {
             </div>
           </div>
           <div class="item-actions">
-            <button type="button" class="btn btn-secondary" @click="startEdit(w)">Edit</button>
-            <NuxtLink :to="`/works/${w.slug}`" class="btn btn-secondary">Lihat Detail</NuxtLink>
+            <button type="button" class="btn btn-secondary" @click="startEdit(w)">{{ t('Edit', 'Edit') }}</button>
+            <NuxtLink :to="`/works/${w.slug}`" class="btn btn-secondary">{{ t('Lihat Detail', 'View Details') }}</NuxtLink>
           </div>
         </div>
 

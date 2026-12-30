@@ -1,8 +1,10 @@
 <script setup lang="ts">
-useHead({ title: 'Daftar Akun | Portofa' });
 const { register } = useAuth();
+const { t } = useLocale();
 const apiBase = useApiBase();
 const router = useRouter();
+
+useHead({ title: computed(() => `${t('Daftar Akun', 'Sign Up')} | Portofa`) });
 
 const name = ref('');
 const email = ref('');
@@ -18,9 +20,9 @@ const passwordSteps = computed(() => {
   const s2 = /[A-Z]/.test(val);
   const s3 = /\d/.test(val) && /[^A-Za-z0-9]/.test(val);
   return [
-    { id: 1, label: 'Minimal 6 karakter', done: s1 },
-    { id: 2, label: 'Huruf besar (A-Z)', done: s2 },
-    { id: 3, label: 'Angka & simbol (!@#)', done: s3 },
+    { id: 1, label: t('Minimal 6 karakter', 'At least 6 characters'), done: s1 },
+    { id: 2, label: t('Huruf besar (A-Z)', 'Uppercase letter (A-Z)'), done: s2 },
+    { id: 3, label: t('Angka & simbol (!@#)', 'Number & symbol (!@#)'), done: s3 },
   ];
 });
 
@@ -58,24 +60,31 @@ async function onSubmit() {
 <template>
   <div class="container auth-wrap">
     <div class="card auth-card">
-      <h1>Daftar Akun Portofa</h1>
-      <p class="subtitle">Buat akun untuk mengunggah karya, mencatat devlog, dan memberi masukan.</p>
+      <h1>{{ t('Daftar Akun Portofa', 'Create your Portofa account') }}</h1>
+      <p class="subtitle">
+        {{
+          t(
+            'Buat akun untuk mengunggah karya, mencatat devlog, dan memberi masukan.',
+            'Join to publish your works, share devlogs, and give constructive feedback.',
+          )
+        }}
+      </p>
 
       <div v-if="errorMsg" class="error-box" role="alert">{{ errorMsg }}</div>
 
       <form class="form" @submit.prevent="onSubmit">
         <label for="reg-name">
-          <span>Nama Tampilan</span>
-          <input id="reg-name" v-model="name" type="text" class="input" placeholder="Nama kamu" required />
+          <span>{{ t('Nama Tampilan', 'Display Name') }}</span>
+          <input id="reg-name" v-model="name" type="text" class="input" :placeholder="t('Nama kamu', 'Your name')" required />
         </label>
 
         <label for="reg-email">
-          <span>Email</span>
-          <input id="reg-email" v-model="email" type="email" class="input" placeholder="nama@email.com" required />
+          <span>{{ t('Email', 'Email address') }}</span>
+          <input id="reg-email" v-model="email" type="email" class="input" placeholder="name@example.com" required />
         </label>
 
         <div class="field-group">
-          <span class="field-label">Peran Utama</span>
+          <span class="field-label">{{ t('Peran Utama', 'Primary Role') }}</span>
           <div class="role-toggle" role="radiogroup" aria-label="Pilih peran utama">
             <button
               type="button"
@@ -86,7 +95,7 @@ async function onSubmit() {
               @click="role = 'creator'"
             >
               <span class="role-title">Creator</span>
-              <span class="role-desc">Unggah karya &amp; devlog</span>
+              <span class="role-desc">{{ t('Unggah karya & devlog', 'Publish works & devlogs') }}</span>
             </button>
             <button
               type="button"
@@ -97,7 +106,7 @@ async function onSubmit() {
               @click="role = 'player'"
             >
               <span class="role-title">Player</span>
-              <span class="role-desc">Ulas &amp; apresiasi karya</span>
+              <span class="role-desc">{{ t('Ulas & apresiasi karya', 'Explore & review works') }}</span>
             </button>
           </div>
         </div>
@@ -110,7 +119,7 @@ async function onSubmit() {
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               class="input pw-input"
-              placeholder="Ketik untuk memenuhi 3 tahap"
+              :placeholder="t('Ketik untuk memenuhi 3 tahap', 'Meet all 3 requirements below')"
               required
             />
             <button
@@ -119,13 +128,15 @@ async function onSubmit() {
               :aria-label="showPassword ? 'Sembunyikan password' : 'Lihat password'"
               @click="showPassword = !showPassword"
             >
-              <svg v-if="showPassword" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M3 3L21 21M10.6 10.6A2 2 0 0 0 13.4 13.4M9.9 5.1A10.4 10.4 0 0 1 12 4.9c5.2 0 9.3 4.3 10.3 7.1a11.7 11.7 0 0 1-4.1 4.9M6.6 6.6A11.8 11.8 0 0 0 1.7 12c1 2.8 5.1 7.1 10.3 7.1 1.7 0 3.3-.4 4.7-1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-              </svg>
-              <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M1.7 12C2.7 9.2 6.8 4.9 12 4.9S21.3 9.2 22.3 12c-1 2.8-5.1 7.1-10.3 7.1S2.7 14.8 1.7 12Z" stroke="currentColor" stroke-width="1.7"/>
-                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/>
-              </svg>
+              <span class="t-icon-swap" :data-state="showPassword ? 'b' : 'a'">
+                <svg class="t-icon" data-icon="a" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M1.7 12C2.7 9.2 6.8 4.9 12 4.9S21.3 9.2 22.3 12c-1 2.8-5.1 7.1-10.3 7.1S2.7 14.8 1.7 12Z" stroke="currentColor" stroke-width="1.7"/>
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/>
+                </svg>
+                <svg class="t-icon" data-icon="b" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 3L21 21M10.6 10.6A2 2 0 0 0 13.4 13.4M9.9 5.1A10.4 10.4 0 0 1 12 4.9c5.2 0 9.3 4.3 10.3 7.1a11.7 11.7 0 0 1-4.1 4.9M6.6 6.6A11.8 11.8 0 0 0 1.7 12c1 2.8 5.1 7.1 10.3 7.1 1.7 0 3.3-.4 4.7-1.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+              </span>
             </button>
           </div>
         </label>
@@ -151,19 +162,20 @@ async function onSubmit() {
         </div>
 
         <button type="submit" class="btn btn-primary submit-btn" :disabled="submitting || !isPasswordValid">
-          {{ submitting ? 'Mendaftar...' : 'Buat Akun' }}
+          {{ submitting ? t('Mendaftar...', 'Creating account...') : t('Buat Akun', 'Create Account') }}
         </button>
       </form>
 
-      <div class="sso-divider"><span>atau</span></div>
+      <div class="sso-divider"><span>{{ t('atau', 'or') }}</span></div>
 
       <a :href="`${apiBase}/auth/google?role=${role}`" class="btn btn-secondary google-btn">
         <img src="/images/google-logo.png" alt="" width="18" height="18" aria-hidden="true" />
-        <span>Daftar dengan Google</span>
+        <span>{{ t('Daftar dengan Google', 'Continue with Google') }}</span>
       </a>
 
       <p class="switch-link">
-        Sudah punya akun? <NuxtLink to="/login">Masuk di sini</NuxtLink>
+        {{ t('Sudah punya akun?', 'Already have an account?') }}
+        <NuxtLink to="/login">{{ t('Masuk di sini', 'Sign in') }}</NuxtLink>
       </p>
     </div>
   </div>

@@ -25,6 +25,14 @@ export const CATEGORY_LIST: CategoryMeta[] = [
 
 export type UserRole = 'creator' | 'player' | 'admin';
 
+export interface SocialLinks {
+  instagram?: string;
+  x?: string;
+  facebook?: string;
+  youtube?: string;
+  linkedin?: string;
+}
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -33,6 +41,7 @@ export interface AuthUser {
   bio?: string;
   portfolioUrl?: string;
   avatarUrl?: string;
+  socialLinks?: SocialLinks;
   createdAt?: string;
 }
 

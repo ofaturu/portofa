@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { ApiResponse, WorkItem } from '@portofa/shared';
 
-useHead({ title: 'Koleksi Tersimpan | Portofa' });
-const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
+const { t } = useLocale();
+useHead({ title: computed(() => `${t('Koleksi Tersimpan', 'Saved Collection')} | Portofa`) });
 const works = ref<WorkItem[]>([]);
 const loading = ref(true);
 
@@ -33,18 +33,18 @@ onMounted(() => {
 <template>
   <div class="container saved-page">
     <div class="head">
-      <h1>Koleksi Tersimpan</h1>
-      <p>Daftar karya yang kamu tandai untuk dipelajari atau ditinjau ulang.</p>
+      <h1>{{ t('Koleksi Tersimpan', 'Saved Collection') }}</h1>
+      <p>{{ t('Daftar karya yang kamu tandai untuk dipelajari atau ditinjau ulang.', 'Works you have bookmarked to revisit or study later.') }}</p>
     </div>
 
-    <div v-if="loading" class="card empty">Memuat koleksi...</div>
+    <div v-if="loading" class="card empty">{{ t('Memuat koleksi...', 'Loading saved works...') }}</div>
     <div v-else-if="!user" class="card empty">
-      <p>Masuk terlebih dahulu untuk melihat koleksi karya yang kamu simpan.</p>
-      <NuxtLink to="/login" class="btn btn-primary">Masuk</NuxtLink>
+      <p>{{ t('Masuk terlebih dahulu untuk melihat koleksi karya yang kamu simpan.', 'Sign in to view your saved works.') }}</p>
+      <NuxtLink to="/login" class="btn btn-primary">{{ t('Masuk', 'Sign In') }}</NuxtLink>
     </div>
     <div v-else-if="works.length === 0" class="card empty">
-      <p>Belum ada karya yang disimpan ke koleksi.</p>
-      <NuxtLink to="/" class="btn btn-secondary">Jelajahi Karya</NuxtLink>
+      <p>{{ t('Belum ada karya yang disimpan ke koleksi.', 'No saved works yet.') }}</p>
+      <NuxtLink to="/" class="btn btn-secondary">{{ t('Jelajahi Karya', 'Explore Works') }}</NuxtLink>
     </div>
     <div v-else class="grid">
       <WorkCard v-for="work in works" :key="work.id" :work="work" />

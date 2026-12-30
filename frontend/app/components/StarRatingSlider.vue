@@ -8,6 +8,7 @@ const emit = defineEmits<{
   select: [score: number];
 }>();
 
+const { t } = useLocale();
 const trackRef = ref<HTMLElement | null>(null);
 const dragging = ref(false);
 const hoverScore = ref<number | null>(null);
@@ -69,7 +70,7 @@ function onKeyDown(e: KeyboardEvent) {
 <template>
   <div class="star-slider-wrap">
     <div class="star-head">
-      <span class="star-label">Beri Rating</span>
+      <span class="star-label">{{ t('Beri Rating', 'Rate this work') }}</span>
       <span class="mono tnum star-value">{{ displayScore ? `${displayScore} / 5` : '0 / 5' }}</span>
     </div>
 

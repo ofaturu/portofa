@@ -6,6 +6,7 @@ const props = defineProps<{
 }>();
 
 const { theme, initTheme } = useTheme();
+const { initLocale, t } = useLocale();
 const statusCode = computed(() => props.error?.statusCode || 404);
 const reqPath = computed(() => (props.error as any)?.url || '/halaman-tidak-ditemukan');
 
@@ -59,6 +60,7 @@ function goHome(hash = '') {
 
 onMounted(() => {
   initTheme();
+  initLocale();
   runDecode();
 
   const canvas = canvasRef.value;
@@ -207,17 +209,22 @@ onMounted(() => {
         <span>{{ displayTitle }}</span><span class="cursor" aria-hidden="true" />
       </div>
       <p class="desc">
-        Halaman atau karya yang kamu cari tidak ditemukan, sudah dipindahkan, atau tautannya salah ketik.
+        {{
+          t(
+            'Halaman atau karya yang kamu cari tidak ditemukan, sudah dipindahkan, atau tautannya salah ketik.',
+            'The page or work you are looking for could not be found, may have been moved, or the URL is incorrect.',
+          )
+        }}
       </p>
 
       <div class="trace mono">
         <div>&gt; lookup: <strong>{{ reqPath }}</strong></div>
-        <div>&gt; hint: <strong>kembali ke Explore atau lihat karya Trending</strong></div>
+        <div>&gt; hint: <strong>{{ t('kembali ke Explore atau lihat karya Trending', 'return to Explore or browse Trending works') }}</strong></div>
       </div>
 
       <div class="actions">
-        <button type="button" class="btn btn-mono-primary" @click="goHome()">Kembali ke Explore</button>
-        <button type="button" class="btn btn-mono-ghost" @click="goHome('#trending')">Lihat Trending</button>
+        <button type="button" class="btn btn-mono-primary" @click="goHome()">{{ t('Kembali ke Explore', 'Back to Explore') }}</button>
+        <button type="button" class="btn btn-mono-ghost" @click="goHome('#trending')">{{ t('Lihat Trending', 'View Trending') }}</button>
       </div>
     </main>
   </div>

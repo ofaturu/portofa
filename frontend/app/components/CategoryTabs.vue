@@ -7,6 +7,7 @@ defineProps<{
   sortBy: 'trending' | 'latest' | 'top';
 }>();
 
+const { t } = useLocale();
 const apiBase = useApiBase();
 const { data: catRes } = await useAsyncData('portofa-categories', () =>
   $fetch<ApiResponse<CategoryMeta[]>>(`${apiBase}/categories`),
@@ -20,11 +21,11 @@ const emit = defineEmits<{
   submit: [];
 }>();
 
-const sortOptions = [
+const sortOptions = computed(() => [
   { label: 'Trending', value: 'trending' },
-  { label: 'Terbaru', value: 'latest' },
-  { label: 'Upvote Terbanyak', value: 'top' },
-];
+  { label: t('Terbaru', 'Latest'), value: 'latest' },
+  { label: t('Upvote Terbanyak', 'Most Upvoted'), value: 'top' },
+]);
 </script>
 
 <template>
@@ -38,7 +39,7 @@ const sortOptions = [
         :aria-selected="selectedCategory === 'all'"
         @click="emit('update:selectedCategory', 'all')"
       >
-        Semua
+        {{ t('Semua', 'All') }}
       </button>
       <button
         v-for="cat in categories"
@@ -58,19 +59,19 @@ const sortOptions = [
       <input
         :value="searchQuery"
         type="search"
-        placeholder="Cari judul, tag, kreator..."
-        aria-label="Cari karya"
+        :placeholder="t('Cari judul, tag, kreator...', 'Search by title, tag, or creator...')"
+        :aria-label="t('Cari karya', 'Search works')"
         class="input"
         @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
       />
       <CustomSelect
         :model-value="sortBy"
         :options="sortOptions"
-        aria-label="Urutkan karya"
+        :aria-label="t('Urutkan karya', 'Sort works')"
         compact
         @update:model-value="emit('update:sortBy', $event as 'trending' | 'latest' | 'top')"
       />
-      <button type="submit" class="btn btn-secondary btn-sm">Cari</button>
+      <button type="submit" class="btn btn-secondary btn-sm">{{ t('Cari', 'Search') }}</button>
     </form>
   </div>
 </template>

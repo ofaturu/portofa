@@ -1,4 +1,4 @@
-import type { ApiResponse, AuthLoginPayload, AuthRegisterPayload, AuthUser } from '@portofa/shared';
+import type { ApiResponse, AuthLoginPayload, AuthRegisterPayload, AuthUser, SocialLinks } from '@portofa/shared';
 
 export function useAuth() {
   const apiBase = useApiBase();
@@ -66,7 +66,13 @@ export function useAuth() {
     }
   }
 
-  async function updateProfile(payload: { name: string; bio?: string; portfolioUrl?: string; avatarUrl?: string | null }) {
+  async function updateProfile(payload: {
+    name: string;
+    bio?: string;
+    portfolioUrl?: string;
+    avatarUrl?: string | null;
+    socialLinks?: SocialLinks;
+  }) {
     const res = await $fetch<ApiResponse<AuthUser>>(`${apiBase}/auth/me`, {
       method: 'PATCH',
       body: payload,

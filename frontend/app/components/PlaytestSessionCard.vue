@@ -7,6 +7,7 @@ const props = defineProps<{
   authorName: string;
 }>();
 
+const { t } = useLocale();
 const apiBase = useApiBase();
 const { user } = useAuth();
 
@@ -22,11 +23,11 @@ const form = reactive({
   message: '',
 });
 
-const purposeOptions = [
-  { label: 'Kolaborasi Proyek', value: 'Kolaborasi Proyek' },
-  { label: 'Rekrutmen / Pekerjaan', value: 'Rekrutmen / Pekerjaan' },
-  { label: 'Diskusi Karya', value: 'Diskusi Karya' },
-];
+const purposeOptions = computed(() => [
+  { label: t('Kolaborasi Proyek', 'Project Collaboration'), value: 'Kolaborasi Proyek' },
+  { label: t('Rekrutmen / Pekerjaan', 'Hiring / Job Opportunity'), value: 'Rekrutmen / Pekerjaan' },
+  { label: t('Diskusi Karya', 'General Inquiry'), value: 'Diskusi Karya' },
+]);
 
 watch(user, (u) => {
   if (u) {
@@ -85,11 +86,13 @@ async function submitInquiry() {
 <template>
   <div class="contact-card">
     <div class="cc-head">
-      <h3>Kolaborasi &amp; Rekrutmen</h3>
-      <span class="mono status-badge">Terbuka</span>
+      <h3>{{ t('Kolaborasi & Rekrutmen', 'Collaboration & Hiring') }}</h3>
+      <span class="mono status-badge">{{ t('Terbuka', 'Open') }}</span>
     </div>
     <p class="cc-desc">
-      Tertarik berkolaborasi atau merekrut <strong>{{ authorName }}</strong> terkait karya
+      {{ t('Tertarik berkolaborasi atau merekrut', 'Interested in collaborating with or hiring') }}
+      <strong>{{ authorName }}</strong>
+      {{ t('terkait karya', 'regarding') }}
       <strong>{{ workTitle }}</strong>?
     </p>
 
@@ -99,7 +102,7 @@ async function submitInquiry() {
       class="btn btn-primary cc-btn"
       @click="showForm = true"
     >
-      Hubungi Kreator
+      {{ t('Hubungi Kreator', 'Contact Creator') }}
     </button>
 
     <form v-else class="cc-form" @submit.prevent="submitInquiry">
@@ -107,14 +110,14 @@ async function submitInquiry() {
         v-model="form.senderName"
         type="text"
         class="input cc-input"
-        placeholder="Nama Anda"
+        :placeholder="t('Nama Anda', 'Your name')"
         required
       />
       <input
         v-model="form.senderEmail"
         type="email"
         class="input cc-input"
-        placeholder="Email aktif Anda"
+        :placeholder="t('Email aktif Anda', 'Your email address')"
         required
       />
       <CustomSelect v-model="form.purpose" :options="purposeOptions" aria-label="Tujuan menghubungi kreator" />
@@ -122,13 +125,13 @@ async function submitInquiry() {
         v-model="form.message"
         rows="3"
         class="input cc-input"
-        placeholder="Jelaskan tawaran kolaborasi, proyek, atau rekrutmen (min. 10 karakter)..."
+        :placeholder="t('Jelaskan tawaran kolaborasi, proyek, atau rekrutmen (min. 10 karakter)...', 'Describe your collaboration, project, or hiring inquiry (min. 10 chars)...')"
         required
       />
       <div class="cc-actions">
-        <button type="button" class="btn btn-secondary cc-btn-sm" @click="showForm = false">Batal</button>
+        <button type="button" class="btn btn-secondary cc-btn-sm" @click="showForm = false">{{ t('Batal', 'Cancel') }}</button>
         <button type="submit" class="btn btn-primary cc-btn-sm" :disabled="sending">
-          {{ sending ? 'Mengirim...' : 'Kirim Pesan' }}
+          {{ sending ? t('Mengirim...', 'Sending...') : t('Kirim Pesan', 'Send Message') }}
         </button>
       </div>
     </form>

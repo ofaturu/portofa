@@ -296,7 +296,15 @@ app.get('/api/v1/creators/:id', async (req, res) => {
       (w) => String(w.authorId || '') === key || String(w.authorName || '').toLowerCase() === key.toLowerCase(),
     );
 
-    let profile: { id: string; name: string; role: string; bio?: string; portfolioUrl?: string; avatarUrl?: string } | null = null;
+    let profile: {
+      id: string;
+      name: string;
+      role: string;
+      bio?: string;
+      portfolioUrl?: string;
+      avatarUrl?: string;
+      socialLinks?: Record<string, string>;
+    } | null = null;
     const mysqlMod = await import('mysql2/promise');
     const authPool = mysqlMod.createPool({
       host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -309,11 +317,17 @@ app.get('/api/v1/creators/:id', async (req, res) => {
     } as any);
     try {
       const [uRows] = await authPool.query<any[]>(
-        'SELECT id, name, role, bio, portfolio_url, avatar_url FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
+        'SELECT id, name, role, bio, portfolio_url, avatar_url, social_links FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
         [key, key],
       );
       if (uRows.length > 0) {
         const u = uRows[0]!;
+        let socialLinks: Record<string, string> | undefined;
+        if (u.social_links) {
+          try {
+            socialLinks = typeof u.social_links === 'string' ? JSON.parse(u.social_links) : u.social_links;
+          } catch {}
+        }
         profile = {
           id: String(u.id),
           name: String(u.name),
@@ -321,6 +335,7 @@ app.get('/api/v1/creators/:id', async (req, res) => {
           bio: u.bio ? String(u.bio) : undefined,
           portfolioUrl: u.portfolio_url ? String(u.portfolio_url) : undefined,
           avatarUrl: u.avatar_url ? String(u.avatar_url) : undefined,
+          socialLinks,
         };
       }
     } catch {

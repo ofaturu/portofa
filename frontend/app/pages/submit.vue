@@ -8,7 +8,8 @@ import {
   type WorkItem,
 } from '@portofa/shared';
 
-useHead({ title: 'Publikasikan Karya | Portofa' });
+const { t } = useLocale();
+useHead({ title: computed(() => `${t('Publikasikan Karya', 'Publish a Work')} | Portofa`) });
 const apiBase = useApiBase();
 const router = useRouter();
 const { user, fetchMe } = useAuth();
@@ -144,23 +145,29 @@ async function submitWork() {
 
 <template>
   <div class="container narrow">
-    <NuxtLink to="/" class="back-link mono">← Kembali ke Explore</NuxtLink>
+    <NuxtLink to="/" class="back-link mono">← {{ t('Kembali ke Explore', 'Back to Explore') }}</NuxtLink>
 
     <div v-if="!user" class="card form-card auth-gate">
-      <h1>Masuk Diperlukan</h1>
+      <h1>{{ t('Masuk Diperlukan', 'Sign In Required') }}</h1>
       <p class="subtitle">
-        Untuk mempublikasikan karya dan mengunggah gambar cover ke server, masuk atau daftar akun terlebih dahulu.
+        {{
+          t(
+            'Untuk mempublikasikan karya dan mengunggah gambar cover ke server, masuk atau daftar akun terlebih dahulu.',
+            'Sign in or create an account to publish works and upload cover images.',
+          )
+        }}
       </p>
       <div class="gate-actions">
-        <NuxtLink to="/login" class="btn btn-primary">Masuk</NuxtLink>
-        <NuxtLink to="/register" class="btn btn-secondary">Daftar Akun</NuxtLink>
+        <NuxtLink to="/login" class="btn btn-primary">{{ t('Masuk', 'Sign In') }}</NuxtLink>
+        <NuxtLink to="/register" class="btn btn-secondary">{{ t('Daftar Akun', 'Sign Up') }}</NuxtLink>
       </div>
     </div>
 
     <div v-else class="card form-card">
-      <h1>Publikasikan Karya Baru</h1>
+      <h1>{{ t('Publikasikan Karya Baru', 'Publish a New Work') }}</h1>
       <p class="subtitle">
-        Masuk sebagai <strong class="user-hl">{{ user.name }}</strong>. Gambar cover otomatis dikonversi ke WebP tanpa data GPS.
+        {{ t('Masuk sebagai', 'Signed in as') }} <strong class="user-hl">{{ user.name }}</strong>.
+        {{ t('Gambar cover otomatis dikonversi ke WebP tanpa data GPS.', 'Cover images are automatically optimized to WebP with GPS data stripped.') }}
       </p>
 
       <div v-if="errorMsg" class="error-box" role="alert">{{ errorMsg }}</div>
@@ -168,7 +175,7 @@ async function submitWork() {
       <form class="form-grid" @submit.prevent="submitWork">
         <div class="col-left">
           <div class="drop-group">
-            <span class="field-label">Gambar Cover (PNG / JPEG / WebP, maks 8 MB)</span>
+            <span class="field-label">{{ t('Gambar Cover (PNG / JPEG / WebP, maks 8 MB)', 'Cover Image (PNG / JPEG / WebP, max 8 MB)') }}</span>
             <div
               class="dropzone"
               :class="{ active: dragging }"
@@ -190,12 +197,18 @@ async function submitWork() {
                 class="sr-input"
                 @change="onFileSelected"
               />
-              <span class="drop-title">{{ dragging ? 'Lepaskan file di sini' : 'Seret gambar ke sini atau klik untuk memilih' }}</span>
-              <span class="mono drop-hint">Otomatis dikonversi ke WebP &amp; hapus EXIF GPS</span>
+              <span class="drop-title">
+                {{
+                  dragging
+                    ? t('Lepaskan file di sini', 'Drop file here')
+                    : t('Seret gambar ke sini atau klik untuk memilih', 'Drag an image here or click to browse')
+                }}
+              </span>
+              <span class="mono drop-hint">{{ t('Otomatis dikonversi ke WebP & hapus EXIF GPS', 'Automatically converted to WebP & EXIF GPS stripped') }}</span>
             </div>
           </div>
 
-          <div v-if="uploading" class="upload-status mono">Mengoptimasi gambar ke WebP...</div>
+          <div v-if="uploading" class="upload-status mono">{{ t('Mengoptimasi gambar ke WebP...', 'Optimizing image to WebP...') }}</div>
           <div v-else-if="uploadedInfo" class="preview-box">
             <img
               :src="uploadedInfo.coverUrl"
@@ -211,12 +224,12 @@ async function submitWork() {
 
           <div class="row">
             <label for="work-ext">
-              <span>Link Demo / Prototype (opsional)</span>
+              <span>{{ t('Link Demo / Prototype (opsional)', 'Demo / Prototype URL (optional)') }}</span>
               <input id="work-ext" v-model="externalUrl" type="url" class="input" placeholder="https://..." />
             </label>
 
             <label for="work-repo">
-              <span>Link Repository (opsional)</span>
+              <span>{{ t('Link Repository (opsional)', 'Repository URL (optional)') }}</span>
               <input id="work-repo" v-model="repoUrl" type="url" class="input" placeholder="https://github.com/..." />
             </label>
           </div>
@@ -224,18 +237,18 @@ async function submitWork() {
 
         <div class="col-right">
           <label for="work-title">
-            <span>Judul Karya *</span>
-            <input id="work-title" v-model="title" type="text" class="input" placeholder="Mis. Prototype Game Petualangan" required />
+            <span>{{ t('Judul Karya *', 'Work Title *') }}</span>
+            <input id="work-title" v-model="title" type="text" class="input" :placeholder="t('Mis. Prototype Game Petualangan', 'e.g. Indie Adventure Prototype')" required />
           </label>
 
           <div class="row">
             <div class="field-group">
-              <span class="field-label">Kategori *</span>
+              <span class="field-label">{{ t('Kategori *', 'Category *') }}</span>
               <CustomSelect v-model="category" :options="categoryOptions" aria-label="Pilih kategori karya" />
             </div>
 
             <label for="work-tags">
-              <span>Tags (pisahkan koma)</span>
+              <span>{{ t('Tags (pisahkan koma)', 'Tags (comma-separated)') }}</span>
               <input id="work-tags" v-model="tagsInput" type="text" class="input" placeholder="Nuxt, Express, MySQL" />
             </label>
           </div>
@@ -252,32 +265,32 @@ async function submitWork() {
           </div>
 
           <label for="work-summary">
-            <span>Ringkasan Singkat *</span>
+            <span>{{ t('Ringkasan Singkat *', 'Short Summary *') }}</span>
             <textarea
               id="work-summary"
               v-model="summary"
               rows="2"
               class="input"
-              placeholder="Jelaskan inti karya dalam 1-2 kalimat..."
+              :placeholder="t('Jelaskan inti karya dalam 1-2 kalimat...', 'Summarize your work in 1-2 sentences...')"
               required
             />
           </label>
 
           <label for="work-desc">
-            <span>Deskripsi Lengkap</span>
+            <span>{{ t('Deskripsi Lengkap', 'Full Description') }}</span>
             <textarea
               id="work-desc"
               v-model="description"
               rows="3"
               class="input"
-              placeholder="Ceritakan proses kreatif, tantangan teknis, atau fitur utama..."
+              :placeholder="t('Ceritakan proses kreatif, tantangan teknis, atau fitur utama...', 'Share your creative process, technical challenges, or key features...')"
             />
           </label>
 
           <div class="actions">
-            <NuxtLink to="/" class="btn btn-secondary">Batal</NuxtLink>
+            <NuxtLink to="/" class="btn btn-secondary">{{ t('Batal', 'Cancel') }}</NuxtLink>
             <button type="submit" class="btn btn-primary" :disabled="submitting || uploading">
-              {{ submitting ? 'Menyimpan...' : 'Publikasikan Karya' }}
+              {{ submitting ? t('Menyimpan...', 'Publishing...') : t('Publikasikan Karya', 'Publish Work') }}
             </button>
           </div>
         </div>
@@ -288,8 +301,7 @@ async function submitWork() {
 
 <style scoped>
 .narrow {
-  max-width: 1120px;
-  padding-top: var(--s-lg);
+  padding-top: clamp(16px, 2.2vw, 28px);
 }
 .back-link {
   display: inline-flex;

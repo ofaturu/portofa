@@ -2,6 +2,7 @@
 const apiBase = useApiBase();
 const apiOnline = ref<boolean | null>(null);
 const { user } = useAuth();
+const { t } = useLocale();
 const isAdmin = computed(() => user.value?.role === 'admin');
 
 watch(
@@ -31,12 +32,12 @@ watch(
         <div class="footer-brand">
           <span class="brand-name">portofa</span>
           <span class="brand-sep" aria-hidden="true">:</span>
-          <span>Ruang Pamer Karya, Proses, &amp; Apresiasi Kreatif.</span>
+          <span>{{ t('Ruang Pamer Karya, Proses, & Apresiasi Kreatif.', 'Showcase Works, Share the Process, & Connect.') }}</span>
         </div>
         <div v-if="isAdmin" class="footer-links">
           <span class="status-badge mono" :class="{ online: apiOnline === true, offline: apiOnline === false }" role="status">
             <span class="status-dot" aria-hidden="true" />
-            {{ apiOnline === true ? 'API aktif' : apiOnline === false ? 'API tidak aktif' : 'Memeriksa...' }}
+            {{ apiOnline === true ? t('API aktif', 'API online') : apiOnline === false ? t('API tidak aktif', 'API offline') : t('Memeriksa...', 'Checking...') }}
           </span>
           <NuxtLink to="/admin" class="mono footer-tag">Console BE</NuxtLink>
           <a href="/api/v1/docs" target="_blank" rel="noopener noreferrer" class="mono footer-tag">

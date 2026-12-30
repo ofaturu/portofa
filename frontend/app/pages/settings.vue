@@ -1,15 +1,27 @@
 <script setup lang="ts">
 useHead({ title: 'Pengaturan Akun | Portofa' });
 const apiBase = useApiBase();
-const { user, fetchMe, logout, updateProfile } = useAuth();
+const { user, fetchMe, updateProfile } = useAuth();
 const { theme, toggleTheme } = useTheme();
-const router = useRouter();
+const { locale, initLocale, setLocale, t } = useLocale();
+
+const langOptions = [
+  { label: 'Bahasa Indonesia', value: 'id' },
+  { label: 'English', value: 'en' },
+];
 
 const profileForm = reactive({
   name: '',
   bio: '',
   portfolioUrl: '',
   avatarUrl: '',
+  socialLinks: {
+    instagram: '',
+    x: '',
+    facebook: '',
+    youtube: '',
+    linkedin: '',
+  },
 });
 const savingProfile = ref(false);
 const uploadingAvatar = ref(false);
@@ -24,12 +36,18 @@ watch(
       profileForm.bio = u.bio || '';
       profileForm.portfolioUrl = u.portfolioUrl || '';
       profileForm.avatarUrl = u.avatarUrl || '';
+      profileForm.socialLinks.instagram = u.socialLinks?.instagram || '';
+      profileForm.socialLinks.x = u.socialLinks?.x || '';
+      profileForm.socialLinks.facebook = u.socialLinks?.facebook || '';
+      profileForm.socialLinks.youtube = u.socialLinks?.youtube || '';
+      profileForm.socialLinks.linkedin = u.socialLinks?.linkedin || '';
     }
   },
   { immediate: true },
 );
 
 onMounted(() => {
+  initLocale();
   if (!user.value) void fetchMe();
 });
 
@@ -233,47 +251,66 @@ async function saveProfile() {
       name: profileForm.name,
       bio: profileForm.bio,
       portfolioUrl: profileForm.portfolioUrl,
+      socialLinks: {
+        instagram: profileForm.socialLinks.instagram,
+        x: profileForm.socialLinks.x,
+        facebook: profileForm.socialLinks.facebook,
+        youtube: profileForm.socialLinks.youtube,
+        linkedin: profileForm.socialLinks.linkedin,
+      },
     });
-    profileNotice.value = 'Profil berhasil disimpan.';
+    profileNotice.value = t('Profil berhasil disimpan.', 'Profile saved.');
   } catch (err: any) {
-    profileError.value = err?.data?.error?.message || 'Gagal menyimpan profil.';
+    profileError.value = err?.data?.error?.message || t('Gagal menyimpan profil.', 'Failed to save profile.');
   } finally {
     savingProfile.value = false;
   }
-}
-
-async function switchAccount() {
-  await logout();
-  await router.push('/login');
 }
 </script>
 
 <template>
   <div class="container settings-wrap">
-    <h1>Pengaturan</h1>
-    <p class="subtitle">Kelola preferensi tampilan dan akun Portofa kamu.</p>
+    <h1>{{ t('Pengaturan', 'Settings') }}</h1>
+    <p class="subtitle">{{ t('Kelola preferensi tampilan, bahasa, dan akun Portofa kamu.', 'Manage your appearance, language, and Portofa account.') }}</p>
 
     <div class="settings-grid">
       <section class="card panel">
-        <h2>Tampilan</h2>
-        <p class="desc">Pilih tema terang atau gelap sesuai kenyamanan mata saat bekerja.</p>
+        <h2>{{ t('Tampilan', 'Appearance') }}</h2>
+        <p class="desc">{{ t('Pilih tema terang atau gelap sesuai kenyamanan mata saat bekerja.', 'Choose light or dark theme for your visual comfort.') }}</p>
         <div class="row-between">
-          <span>Tema saat ini: <strong>{{ theme === 'dark' ? 'Gelap' : 'Terang' }}</strong></span>
+          <span>{{ t('Tema saat ini:', 'Current theme:') }} <strong>{{ theme === 'dark' ? t('Gelap', 'Dark') : t('Terang', 'Light') }}</strong></span>
           <button type="button" class="btn btn-secondary" @click="toggleTheme($event)">
-            {{ theme === 'dark' ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap' }}
+            {{ theme === 'dark' ? t('Aktifkan Mode Terang', 'Switch to Light') : t('Aktifkan Mode Gelap', 'Switch to Dark') }}
           </button>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="lang-block">
+          <div>
+            <h3>{{ t('Bahasa', 'Language') }}</h3>
+            <p class="desc">{{ t('Pilih bahasa antarmuka yang ingin digunakan.', 'Choose your preferred interface language.') }}</p>
+          </div>
+          <div class="lang-select">
+            <CustomSelect
+              :model-value="locale"
+              :options="langOptions"
+              aria-label="Pilih bahasa"
+              @update:model-value="setLocale($event as 'id' | 'en')"
+            />
+          </div>
         </div>
       </section>
 
       <section class="card panel">
-        <h2>Profil &amp; Akun</h2>
+        <h2>{{ t('Profil & Akun', 'Profile & Account') }}</h2>
         <form v-if="user" class="account-info" @submit.prevent="saveProfile">
           <div class="avatar-row">
             <img v-if="profileForm.avatarUrl" :src="profileForm.avatarUrl" :alt="user.name" class="avatar-preview" />
             <div v-else class="avatar-preview avatar-fallback">{{ user.name.slice(0, 2).toUpperCase() }}</div>
             <div class="avatar-actions">
               <label class="btn btn-secondary btn-sm upload-lbl">
-                <span>{{ uploadingAvatar ? 'Mengunggah...' : 'Ubah Foto Profil' }}</span>
+                <span>{{ uploadingAvatar ? t('Mengunggah...', 'Uploading...') : t('Ubah Foto Profil', 'Change Photo') }}</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -289,9 +326,9 @@ async function switchAccount() {
                 :disabled="uploadingAvatar"
                 @click="removeAvatar"
               >
-                Hapus Foto
+                {{ t('Hapus Foto', 'Remove Photo') }}
               </button>
-              <span class="avatar-hint mono">PNG/JPEG/WebP, maks 1 MB</span>
+              <span class="avatar-hint mono">{{ t('PNG/JPEG/WebP, maks 1 MB', 'PNG/JPEG/WebP, max 1 MB') }}</span>
             </div>
           </div>
 
@@ -322,9 +359,9 @@ async function switchAccount() {
               <span class="mono zoom-val">{{ cropZoom.toFixed(1) }}x</span>
             </div>
             <div class="crop-actions">
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="uploadingAvatar" @click="cancelCrop">Batal</button>
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="uploadingAvatar" @click="cancelCrop">{{ t('Batal', 'Cancel') }}</button>
               <button type="button" class="btn btn-primary btn-sm" :disabled="uploadingAvatar" @click="applyCropAndUpload">
-                {{ uploadingAvatar ? 'Menyimpan...' : 'Simpan Foto' }}
+                {{ uploadingAvatar ? t('Menyimpan...', 'Saving...') : t('Simpan Foto', 'Save Photo') }}
               </button>
             </div>
           </div>
@@ -333,31 +370,60 @@ async function switchAccount() {
             <span class="mono">{{ user.email }}</span>
           </div>
           <div class="kv">
-            <span class="muted">Peran</span>
+            <span class="muted">{{ t('Peran', 'Role') }}</span>
             <span class="mono">{{ user.role }}</span>
           </div>
           <label class="field">
-            <span>Nama Tampilan</span>
+            <span>{{ t('Nama Tampilan', 'Display Name') }}</span>
             <input v-model="profileForm.name" type="text" class="input" required />
           </label>
           <label class="field">
-            <span>Bio Singkat</span>
-            <textarea v-model="profileForm.bio" rows="2" class="input" placeholder="Ceritakan keahlian atau fokus karyamu..." />
+            <span>{{ t('Bio Singkat', 'Short Bio') }}</span>
+            <textarea
+              v-model="profileForm.bio"
+              rows="2"
+              class="input"
+              :placeholder="t('Ceritakan keahlian atau fokus karyamu...', 'Tell others about your craft or creative focus...')"
+            />
           </label>
           <label class="field">
-            <span>Tautan Portofolio / GitHub</span>
-            <input v-model="profileForm.portfolioUrl" type="url" class="input" placeholder="https://github.com/..." />
+            <span>{{ t('Tautan Website / Portofolio', 'Website / Portfolio Link') }}</span>
+            <input v-model="profileForm.portfolioUrl" type="url" class="input" placeholder="https://portofolio-kamu.com" />
           </label>
+          <div class="social-group">
+            <span class="social-title">{{ t('Tautan Media Sosial (Opsional)', 'Social Media Links (Optional)') }}</span>
+            <div class="social-grid">
+              <label class="field">
+                <span>Instagram</span>
+                <input v-model="profileForm.socialLinks.instagram" type="url" class="input" placeholder="https://instagram.com/username" />
+              </label>
+              <label class="field">
+                <span>X (Twitter)</span>
+                <input v-model="profileForm.socialLinks.x" type="url" class="input" placeholder="https://x.com/username" />
+              </label>
+              <label class="field">
+                <span>Facebook</span>
+                <input v-model="profileForm.socialLinks.facebook" type="url" class="input" placeholder="https://facebook.com/username" />
+              </label>
+              <label class="field">
+                <span>YouTube</span>
+                <input v-model="profileForm.socialLinks.youtube" type="url" class="input" placeholder="https://youtube.com/@channel" />
+              </label>
+              <label class="field">
+                <span>LinkedIn</span>
+                <input v-model="profileForm.socialLinks.linkedin" type="url" class="input" placeholder="https://linkedin.com/in/username" />
+              </label>
+            </div>
+          </div>
           <p v-if="profileNotice" class="ok-msg" role="status">{{ profileNotice }}</p>
           <p v-if="profileError" class="err-msg" role="alert">{{ profileError }}</p>
           <div class="btn-row">
             <button type="submit" class="btn btn-primary" :disabled="savingProfile">
-              {{ savingProfile ? 'Menyimpan...' : 'Simpan Profil' }}
+              {{ savingProfile ? t('Menyimpan...', 'Saving...') : t('Simpan Profil', 'Save Profile') }}
             </button>
             <NuxtLink :to="`/creators/${encodeURIComponent(user.id || user.name)}`" class="btn btn-secondary">
-              Lihat Profil Publik
+              {{ t('Lihat Profil Publik', 'View Public Profile') }}
             </NuxtLink>
-            <button type="button" class="btn btn-secondary" @click="switchAccount">Ganti Akun</button>
           </div>
         </form>
         <div v-else class="account-info">
@@ -373,11 +439,10 @@ async function switchAccount() {
 
 <style scoped>
 .settings-wrap {
-  max-width: 920px;
-  padding-top: var(--s-xl);
+  padding-top: clamp(16px, 2.4vw, 32px);
 }
 .settings-wrap h1 {
-  font-size: 28px;
+  font-size: clamp(24px, 3vw, 30px);
   letter-spacing: -0.03em;
   margin-bottom: var(--s-xs);
 }
@@ -387,8 +452,9 @@ async function switchAccount() {
 }
 .settings-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-lg);
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: clamp(16px, 2vw, 24px);
+  align-items: start;
 }
 .panel {
   padding: var(--s-xl);
@@ -559,8 +625,37 @@ async function switchAccount() {
   margin-top: var(--s-sm);
   flex-wrap: wrap;
 }
-@media (max-width: 720px) {
-  .settings-grid {
+.lang-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-sm);
+}
+.lang-block h3 {
+  font-size: 14.5px;
+  margin-bottom: 4px;
+}
+.lang-select {
+  max-width: 240px;
+}
+.social-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-xs);
+  margin-top: var(--s-xs);
+}
+.social-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--heading);
+}
+.social-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-sm);
+}
+@media (max-width: 820px) {
+  .settings-grid,
+  .social-grid {
     grid-template-columns: 1fr;
   }
 }

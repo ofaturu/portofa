@@ -4,8 +4,9 @@ import mysql from 'mysql2/promise';
 import { Redis } from 'ioredis';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomUUID } from 'node:crypto';
-import type { AuthLoginPayload, AuthRegisterPayload, AuthUser, UserRole } from '@portofa/shared';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { parseJson, type AuthLoginPayload, type AuthRegisterPayload, type AuthUser, type SocialLinks, type UserRole } from '@portofa/shared';
 
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
@@ -25,6 +26,42 @@ const COOKIE_SAME_SITE = (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'no
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || 'http://localhost:8041/api/v1/auth/google/callback';
+const SMTP_HOST = process.env.SMTP_HOST || '';
+const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
+const SMTP_SECURE = process.env.SMTP_SECURE === 'true';
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
+const SMTP_FROM = process.env.SMTP_FROM || 'Portofa <no-reply@portofa.local>';
+
+function hashOtp(code: string): string {
+  return createHash('sha256').update(code).digest('hex');
+}
+
+async function sendResetEmail(to: string, code: string): Promise<'smtp' | 'console'> {
+  if (!SMTP_HOST) {
+    console.log(`[auth-service][reset-password] Kode reset untuk ${to}: ${code} (berlaku 15 menit)`);
+    return 'console';
+  }
+  const transporter = nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: SMTP_SECURE,
+    auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
+  });
+  await transporter.sendMail({
+    from: SMTP_FROM,
+    to,
+    subject: 'Kode Reset Password Portofa',
+    text: `Kode verifikasi reset password Portofa Anda: ${code}\n\nKode ini berlaku selama 15 menit. Abaikan email ini jika Anda tidak meminta reset password.`,
+    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:12px;">
+      <h2 style="margin:0 0 12px;font-size:20px;">Reset Password Portofa</h2>
+      <p style="margin:0 0 16px;color:#cbd5e1;font-size:14px;">Gunakan kode verifikasi berikut untuk mengatur ulang password akun Anda:</p>
+      <div style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:6px;padding:14px 18px;background:#1e293b;border-radius:8px;text-align:center;color:#fe6601;">${code}</div>
+      <p style="margin:16px 0 0;color:#94a3b8;font-size:12px;">Kode berlaku selama 15 menit. Jika Anda tidak merasa meminta reset password, abaikan email ini.</p>
+    </div>`,
+  });
+  return 'smtp';
+}
 
 const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -96,6 +133,9 @@ async function ensureProfileColumns() {
   } catch {}
   try {
     await pool.query('ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500) NULL');
+  } catch {}
+  try {
+    await pool.query('ALTER TABLE users ADD COLUMN social_links TEXT NULL');
   } catch {}
   profileColsReady = true;
 }
@@ -254,7 +294,7 @@ app.get('/me', async (req: Request, res: Response) => {
 
     await ensureProfileColumns();
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, social_links, created_at FROM users WHERE id = ? LIMIT 1',
       [claims.sub],
     );
     if (rows.length === 0) {
@@ -273,6 +313,7 @@ app.get('/me', async (req: Request, res: Response) => {
         bio: row.bio ? String(row.bio) : undefined,
         portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
         avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
+        socialLinks: row.social_links ? parseJson<SocialLinks>(row.social_links, {}) : undefined,
         createdAt: new Date(row.created_at).toISOString(),
       },
     });
@@ -326,19 +367,41 @@ app.patch('/me', async (req: Request, res: Response) => {
       }
     }
 
+    const hasSocialField = Object.prototype.hasOwnProperty.call(req.body || {}, 'socialLinks');
+    let nextSocialJson: string | null | undefined;
+    if (hasSocialField) {
+      const rawSocial = (req.body?.socialLinks || {}) as Record<string, unknown>;
+      const cleanSocial: SocialLinks = {};
+      for (const key of ['instagram', 'x', 'facebook', 'youtube', 'linkedin'] as const) {
+        const val = typeof rawSocial[key] === 'string' ? rawSocial[key].trim() : '';
+        if (!val) continue;
+        try {
+          const parsed = new URL(val);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            cleanSocial[key] = parsed.toString();
+          }
+        } catch {
+          res.status(400).json({ success: false, error: { code: 'INVALID_SOCIAL_URL', message: `Tautan ${key} harus diawali http:// atau https://.` } });
+          return;
+        }
+      }
+      nextSocialJson = Object.keys(cleanSocial).length > 0 ? JSON.stringify(cleanSocial) : null;
+    }
+
     if (hasAvatarField) {
       const [prevRows] = await pool.query<mysql.RowDataPacket[]>(
         'SELECT avatar_url FROM users WHERE id = ? LIMIT 1',
         [claims.sub],
       );
       const prevAvatar = prevRows[0]?.avatar_url ? String(prevRows[0].avatar_url) : '';
-      await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ?, avatar_url = ? WHERE id = ?', [
-        name,
-        bio || null,
-        portfolioUrl,
-        nextAvatarUrl ?? null,
-        claims.sub,
-      ]);
+      await pool.query(
+        hasSocialField
+          ? 'UPDATE users SET name = ?, bio = ?, portfolio_url = ?, avatar_url = ?, social_links = ? WHERE id = ?'
+          : 'UPDATE users SET name = ?, bio = ?, portfolio_url = ?, avatar_url = ? WHERE id = ?',
+        hasSocialField
+          ? [name, bio || null, portfolioUrl, nextAvatarUrl ?? null, nextSocialJson ?? null, claims.sub]
+          : [name, bio || null, portfolioUrl, nextAvatarUrl ?? null, claims.sub],
+      );
       if (prevAvatar && prevAvatar !== nextAvatarUrl && prevAvatar.startsWith('/uploads/')) {
         const baseName = prevAvatar.replace('/uploads/', '').replace(/_thumb\.webp$/, '.webp');
         fetch(`${MEDIA_SERVICE_URL}/internal/media/${encodeURIComponent(baseName)}`, {
@@ -346,6 +409,14 @@ app.patch('/me', async (req: Request, res: Response) => {
           headers: INTERNAL_TOKEN ? { 'x-internal-token': INTERNAL_TOKEN } : undefined,
         }).catch(() => {});
       }
+    } else if (hasSocialField) {
+      await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ?, social_links = ? WHERE id = ?', [
+        name,
+        bio || null,
+        portfolioUrl,
+        nextSocialJson ?? null,
+        claims.sub,
+      ]);
     } else {
       await pool.query('UPDATE users SET name = ?, bio = ?, portfolio_url = ? WHERE id = ?', [
         name,
@@ -355,7 +426,7 @@ app.patch('/me', async (req: Request, res: Response) => {
       ]);
     }
     const [rows] = await pool.query<mysql.RowDataPacket[]>(
-      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, created_at FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, name, email, role, bio, portfolio_url, avatar_url, social_links, created_at FROM users WHERE id = ? LIMIT 1',
       [claims.sub],
     );
     const row = rows[0]!;
@@ -369,6 +440,7 @@ app.patch('/me', async (req: Request, res: Response) => {
         bio: row.bio ? String(row.bio) : undefined,
         portfolioUrl: row.portfolio_url ? String(row.portfolio_url) : undefined,
         avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
+        socialLinks: row.social_links ? parseJson<SocialLinks>(row.social_links, {}) : undefined,
         createdAt: new Date(row.created_at).toISOString(),
       },
     });
@@ -496,6 +568,87 @@ app.get('/google/callback', async (req: Request, res: Response) => {
     console.error('[auth-service][google-callback]', err?.message || err);
     res.redirect('/login?sso_error=' + encodeURIComponent('Terjadi kesalahan saat masuk dengan Google.'));
   }
+});
+
+app.post('/forgot-password', async (req: Request, res: Response) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_EMAIL', message: 'Format email tidak valid.' } });
+    return;
+  }
+
+  const rlKey = `portofa:reset:rl:${email}`;
+  const attempts = await redis.incr(rlKey);
+  if (attempts === 1) await redis.expire(rlKey, 15 * 60);
+  if (attempts > 3) {
+    res.status(429).json({
+      success: false,
+      error: { code: 'RESET_RATE_LIMIT', message: 'Terlalu banyak permintaan reset. Coba lagi dalam 15 menit.' },
+    });
+    return;
+  }
+
+  const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+  if (rows.length > 0) {
+    const code = String(randomInt(100000, 999999));
+    await redis.set(`portofa:reset:otp:${email}`, hashOtp(code), 'EX', 15 * 60);
+    try {
+      await sendResetEmail(email, code);
+    } catch (err: any) {
+      console.error('[auth-service][smtp-error]', err?.message || err);
+      res.status(502).json({
+        success: false,
+        error: { code: 'SMTP_FAILED', message: 'Gagal mengirim email reset. Periksa konfigurasi SMTP.' },
+      });
+      return;
+    }
+  }
+
+  res.json({
+    success: true,
+    data: {
+      sent: true,
+      mode: SMTP_HOST ? 'smtp' : 'console',
+      message: 'Jika email terdaftar, kode verifikasi 6 digit telah dikirim.',
+    },
+  });
+});
+
+app.post('/reset-password', async (req: Request, res: Response) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_EMAIL', message: 'Format email tidak valid.' } });
+    return;
+  }
+  if (!/^\d{6}$/.test(code)) {
+    res.status(400).json({ success: false, error: { code: 'INVALID_CODE', message: 'Kode verifikasi harus 6 digit angka.' } });
+    return;
+  }
+  if (newPassword.length < 6 || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_PASSWORD', message: 'Password baru harus minimal 6 karakter, ada huruf besar, angka, dan simbol.' },
+    });
+    return;
+  }
+
+  const storedHash = await redis.get(`portofa:reset:otp:${email}`);
+  if (!storedHash || storedHash !== hashOtp(code)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_OR_EXPIRED_CODE', message: 'Kode verifikasi salah atau sudah kedaluwarsa.' },
+    });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await pool.query('UPDATE users SET password_hash = ? WHERE email = ?', [passwordHash, email]);
+  await Promise.all([redis.del(`portofa:reset:otp:${email}`), redis.del(`portofa:reset:rl:${email}`)]);
+
+  res.json({ success: true, data: { reset: true } });
 });
 
 app.listen(PORT, '0.0.0.0', () => {

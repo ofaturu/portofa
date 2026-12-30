@@ -4,6 +4,7 @@ import { CATEGORY_LIST, type ApiResponse, type WorkItem } from '@portofa/shared'
 const route = useRoute();
 const router = useRouter();
 const apiBase = useApiBase();
+const { t } = useLocale();
 const reqHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { user, fetchMe } = useAuth();
 const slug = computed(() => String(route.params.slug));
@@ -168,11 +169,11 @@ async function submitReport() {
 
 <template>
   <div class="container detail-page">
-    <NuxtLink to="/" class="back-link mono">← Kembali ke Explore</NuxtLink>
+    <NuxtLink to="/" class="back-link mono">← {{ t('Kembali ke Explore', 'Back to Explore') }}</NuxtLink>
 
     <div v-if="error || !work" class="card empty">
-      <h2>Karya tidak ditemukan</h2>
-      <p>Pastikan backend Express berjalan dan tautan karya benar.</p>
+      <h2>{{ t('Karya tidak ditemukan', 'Work not found') }}</h2>
+      <p>{{ t('Pastikan backend Express berjalan dan tautan karya benar.', 'Make sure the backend API is running and the URL is valid.') }}</p>
     </div>
 
     <div v-else class="detail-layout">
@@ -192,7 +193,7 @@ async function submitReport() {
         </div>
 
         <section class="card section">
-          <h2>Tentang Karya</h2>
+          <h2>{{ t('Tentang Karya', 'About This Work') }}</h2>
           <p class="desc">{{ work.description }}</p>
           <div class="tags">
             <span v-for="t in work.tags" :key="t" class="tag mono">#{{ t }}</span>
@@ -205,7 +206,7 @@ async function submitReport() {
               rel="noopener noreferrer"
               class="btn btn-primary"
             >
-              Buka Demo / Prototype ↗
+              {{ t('Buka Demo / Prototype', 'Open Live Demo') }} ↗
             </a>
             <a
               v-if="work.repoUrl"
@@ -263,7 +264,7 @@ async function submitReport() {
             :disabled="bookmarkBusy"
             @click="toggleBookmark"
           >
-            {{ work.hasBookmarked ? 'Tersimpan di Koleksi' : 'Simpan ke Koleksi' }}
+            {{ work.hasBookmarked ? t('Tersimpan di Koleksi', 'Saved to Collection') : t('Simpan ke Koleksi', 'Save to Collection') }}
           </button>
 
           <StarRatingSlider
@@ -303,14 +304,14 @@ async function submitReport() {
           />
 
           <template v-if="isOwner">
-            <NuxtLink to="/my-works" class="btn btn-secondary upvote-btn">Edit Karya</NuxtLink>
+            <NuxtLink to="/my-works" class="btn btn-secondary upvote-btn">{{ t('Edit Karya', 'Edit Work') }}</NuxtLink>
             <button
               v-if="!confirmDelete"
               type="button"
               class="btn btn-secondary delete-btn"
               @click="confirmDelete = true"
             >
-              Hapus Karya
+              {{ t('Hapus Karya', 'Delete Work') }}
             </button>
             <div v-else class="confirm-row">
               <button
@@ -319,16 +320,16 @@ async function submitReport() {
                 :disabled="deleting"
                 @click="deleteWork"
               >
-                {{ deleting ? 'Menghapus...' : 'Yakin Hapus' }}
+                {{ deleting ? t('Menghapus...', 'Deleting...') : t('Yakin Hapus', 'Confirm Delete') }}
               </button>
-              <button type="button" class="btn btn-secondary" @click="confirmDelete = false">Batal</button>
+              <button type="button" class="btn btn-secondary" @click="confirmDelete = false">{{ t('Batal', 'Cancel') }}</button>
             </div>
           </template>
 
           <hr class="divider" />
 
           <button type="button" class="btn btn-secondary upvote-btn report-toggle" @click="showReport = !showReport">
-            {{ showReport ? 'Tutup Form Laporan' : 'Laporkan Karya' }}
+            {{ showReport ? t('Tutup Form Laporan', 'Close Report Form') : t('Laporkan Karya', 'Report Work') }}
           </button>
 
           <form v-if="showReport" class="comment-form" @submit.prevent="submitReport">
@@ -336,10 +337,10 @@ async function submitReport() {
               v-model="reportReason"
               rows="2"
               class="input"
-              placeholder="Jelaskan alasan pelaporan (min 5 karakter)..."
+              :placeholder="t('Jelaskan alasan pelaporan (min 5 karakter)...', 'Describe the reason for reporting (min 5 chars)...')"
               required
             />
-            <button type="submit" class="btn btn-secondary">Kirim Laporan</button>
+            <button type="submit" class="btn btn-secondary">{{ t('Kirim Laporan', 'Submit Report') }}</button>
           </form>
         </div>
       </aside>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { user, fetchMe, logout } = useAuth();
 const { theme, initTheme, toggleTheme } = useTheme();
+const { initLocale, t } = useLocale();
 const apiBase = useApiBase();
 const router = useRouter();
 
@@ -45,6 +46,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 onMounted(() => {
   initTheme();
+  initLocale();
   void fetchMe().then(() => loadInquiryCount());
   document.addEventListener('click', onDocClick);
   document.addEventListener('keydown', onKeyDown);
@@ -85,7 +87,7 @@ async function onSwitchAccount() {
 
       <!-- Urutan kanan: Publikasikan -> Nama User -> Icon Profil -> Icon Theme -> Icon Menu (garis 3) -->
       <div class="right">
-        <NuxtLink to="/submit" class="btn btn-primary cta-sm" @click="closeAll">Publikasikan</NuxtLink>
+        <NuxtLink to="/submit" class="btn btn-primary cta-sm" @click="closeAll">{{ t('Publikasikan', 'Publish') }}</NuxtLink>
 
         <template v-if="user">
           <span class="user-name mono">{{ user.name }}</span>
@@ -119,27 +121,27 @@ async function onSwitchAccount() {
                 </div>
                 <hr class="divider" />
                 <NuxtLink :to="`/creators/${encodeURIComponent(user.id || user.name)}`" class="drop-item" role="menuitem" @click="closeAll">
-                  Profil Publik Saya
+                  {{ t('Profil Publik Saya', 'Public Profile') }}
                 </NuxtLink>
                 <NuxtLink to="/my-works" class="drop-item drop-row" role="menuitem" @click="closeAll">
-                  <span>Karya Saya</span>
+                  <span>{{ t('Karya Saya', 'My Works') }}</span>
                   <span v-if="inquiryCount > 0" class="badge-count mono">{{ inquiryCount }}</span>
                 </NuxtLink>
-                <NuxtLink to="/saved" class="drop-item" role="menuitem" @click="closeAll">Koleksi Tersimpan</NuxtLink>
-                <NuxtLink to="/settings" class="drop-item" role="menuitem" @click="closeAll">Pengaturan</NuxtLink>
+                <NuxtLink to="/saved" class="drop-item" role="menuitem" @click="closeAll">{{ t('Koleksi Tersimpan', 'Saved') }}</NuxtLink>
+                <NuxtLink to="/settings" class="drop-item" role="menuitem" @click="closeAll">{{ t('Pengaturan', 'Settings') }}</NuxtLink>
                 <NuxtLink v-if="user.role === 'admin'" to="/admin" class="drop-item" role="menuitem" @click="closeAll">
                   Console BE
                 </NuxtLink>
                 <hr class="divider" />
-                <button type="button" class="drop-item" role="menuitem" @click="onSwitchAccount">Ganti Akun</button>
-                <button type="button" class="drop-item danger" role="menuitem" @click="onLogout">Keluar</button>
+                <button type="button" class="drop-item" role="menuitem" @click="onSwitchAccount">{{ t('Ganti Akun', 'Switch Account') }}</button>
+                <button type="button" class="drop-item danger" role="menuitem" @click="onLogout">{{ t('Keluar', 'Sign Out') }}</button>
               </div>
             </Transition>
           </div>
         </template>
 
         <template v-else>
-          <NuxtLink to="/login" class="btn btn-secondary cta-sm" @click="closeAll">Masuk</NuxtLink>
+          <NuxtLink to="/login" class="btn btn-secondary cta-sm" @click="closeAll">{{ t('Masuk', 'Sign In') }}</NuxtLink>
         </template>
 
         <button
@@ -148,23 +150,25 @@ async function onSwitchAccount() {
           :aria-label="theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'"
           @click="toggleTheme($event)"
         >
-          <svg v-if="theme === 'dark'" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
-            <path
-              d="M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-            />
-          </svg>
-          <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M20.2 14.5A8.5 8.5 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linejoin="round"
-            />
-          </svg>
+          <span class="t-icon-swap" :data-state="theme === 'dark' ? 'a' : 'b'">
+            <svg class="t-icon" data-icon="a" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
+              <path
+                d="M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              />
+            </svg>
+            <svg class="t-icon" data-icon="b" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M20.2 14.5A8.5 8.5 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
         </button>
 
         <div class="menu-anchor mobile-only">
@@ -175,14 +179,24 @@ async function onSwitchAccount() {
             aria-label="Menu navigasi"
             @click="menuOpen = !menuOpen; profileOpen = false"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M4 7H20M4 12H20M4 17H20"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-            </svg>
+            <span class="t-icon-swap" :data-state="menuOpen ? 'b' : 'a'">
+              <svg class="t-icon" data-icon="a" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 7H20M4 12H20M4 17H20"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <svg class="t-icon" data-icon="b" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M6 6L18 18M18 6L6 18"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </span>
           </button>
 
           <Transition name="drop-fade">

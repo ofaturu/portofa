@@ -6,6 +6,8 @@ const props = defineProps<{
   metadata: Record<string, string | number | boolean | string[]>;
 }>();
 
+const { t } = useLocale();
+
 const entries = computed(() =>
   Object.entries(props.metadata || {}).map(([key, val]) => ({
     key,
@@ -14,7 +16,9 @@ const entries = computed(() =>
 );
 
 const panelTitle = computed(() =>
-  props.category === 'photography' ? 'Info Kamera & EXIF (GPS Strip Aktif)' : 'Metadata Teknis',
+  props.category === 'photography'
+    ? t('Info Kamera & EXIF (GPS Strip Aktif)', 'Camera & EXIF Info (GPS Stripped)')
+    : t('Metadata Teknis', 'Technical Details'),
 );
 </script>
 
@@ -31,7 +35,7 @@ const panelTitle = computed(() =>
         <dd class="kv-val mono">{{ item.value }}</dd>
       </div>
     </dl>
-    <p v-else class="empty-meta">Tidak ada metadata teknis tambahan.</p>
+    <p v-else class="empty-meta">{{ t('Tidak ada metadata teknis tambahan.', 'No additional technical metadata.') }}</p>
   </div>
 </template>
 

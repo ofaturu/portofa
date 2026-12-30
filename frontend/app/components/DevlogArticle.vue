@@ -15,6 +15,7 @@ const emit = defineEmits<{
   addComment: [payload: { authorName?: string; body: string }];
 }>();
 
+const { t } = useLocale();
 const activeTab = ref<'devlog' | 'comments'>('devlog');
 const devlogTitle = ref('');
 const devlogVersion = ref('');
@@ -65,27 +66,27 @@ function onCommentSubmit() {
         :aria-selected="activeTab === 'comments'"
         @click="activeTab = 'comments'"
       >
-        Diskusi &amp; Kritik ({{ comments.length }})
+        {{ t('Diskusi & Kritik', 'Discussion & Feedback') }} ({{ comments.length }})
       </button>
     </div>
 
     <div v-if="activeTab === 'devlog'" class="article-col">
       <form v-if="isOwner" class="editor-form" @submit.prevent="onDevlogSubmit">
         <div class="devlog-inputs">
-          <input v-model="devlogTitle" type="text" placeholder="Judul devlog..." aria-label="Judul devlog" class="input" required />
-          <input v-model="devlogVersion" type="text" placeholder="Versi (mis. v0.2.0)" aria-label="Versi rilis" class="input" />
+          <input v-model="devlogTitle" type="text" :placeholder="t('Judul devlog...', 'Devlog title...')" aria-label="Judul devlog" class="input" required />
+          <input v-model="devlogVersion" type="text" :placeholder="t('Versi (mis. v0.2.0)', 'Version (e.g. v0.2.0)')" aria-label="Versi rilis" class="input" />
         </div>
         <textarea
           v-model="devlogContent"
           rows="3"
-          placeholder="Bagikan progres pengerjaan, keputusan teknis, atau changelog..."
+          :placeholder="t('Bagikan progres pengerjaan, keputusan teknis, atau changelog...', 'Share your progress, technical decisions, or changelog...')"
           aria-label="Isi devlog"
           class="input"
           required
         />
         <div>
           <button type="submit" class="btn btn-primary" :disabled="submittingDevlog">
-            {{ submittingDevlog ? 'Menambahkan...' : 'Terbitkan Devlog' }}
+            {{ submittingDevlog ? t('Menambahkan...', 'Publishing...') : t('Terbitkan Devlog', 'Publish Devlog') }}
           </button>
         </div>
       </form>
@@ -99,32 +100,32 @@ function onCommentSubmit() {
           <p class="entry-body">{{ log.content }}</p>
         </article>
       </div>
-      <p v-else class="muted">Belum ada catatan proses (devlog) untuk karya ini.</p>
+      <p v-else class="muted">{{ t('Belum ada catatan proses (devlog) untuk karya ini.', 'No devlogs have been published for this work yet.') }}</p>
     </div>
 
     <div v-else class="article-col">
       <form class="editor-form" @submit.prevent="onCommentSubmit">
-        <p v-if="userName" class="muted mono">Berkomentar sebagai {{ userName }}</p>
+        <p v-if="userName" class="muted mono">{{ t('Berkomentar sebagai', 'Commenting as') }} {{ userName }}</p>
         <input
           v-else
           v-model="commentAuthor"
           type="text"
-          placeholder="Nama kamu (opsional)"
+          :placeholder="t('Nama kamu (opsional)', 'Your name (optional)')"
           aria-label="Nama pengomentar"
           class="input"
         />
         <textarea
           v-model="commentBody"
           rows="3"
-          placeholder="Tulis kritik membangun atau apresiasi untuk kreator..."
+          :placeholder="t('Tulis kritik membangun atau apresiasi untuk kreator...', 'Share constructive feedback or appreciation...')"
           aria-label="Isi komentar"
           class="input"
           required
         />
         <div class="comment-foot">
-          <span class="mono mod-note">Moderasi otomatis aktif via BullMQ</span>
+          <span class="mono mod-note">{{ t('Moderasi otomatis aktif via BullMQ', 'Automated moderation active via BullMQ') }}</span>
           <button type="submit" class="btn btn-primary" :disabled="submittingComment">
-            {{ submittingComment ? 'Mengirim...' : 'Kirim Komentar' }}
+            {{ submittingComment ? t('Mengirim...', 'Posting...') : t('Kirim Komentar', 'Post Comment') }}
           </button>
         </div>
       </form>
@@ -133,12 +134,12 @@ function onCommentSubmit() {
         <div v-for="c in comments" :key="c.id" class="comment-node">
           <div class="comment-meta">
             <strong>{{ c.authorName }}</strong>
-            <span class="mono comment-status">terverifikasi</span>
+            <span class="mono comment-status">{{ t('terverifikasi', 'verified') }}</span>
           </div>
           <p>{{ c.body }}</p>
         </div>
       </div>
-      <p v-else class="muted">Belum ada masukan. Jadilah yang pertama berkomentar.</p>
+      <p v-else class="muted">{{ t('Belum ada masukan. Jadilah yang pertama berkomentar.', 'No feedback yet. Be the first to comment.') }}</p>
     </div>
   </section>
 </template>

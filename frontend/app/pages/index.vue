@@ -2,12 +2,13 @@
 import { type ApiResponse, type WorkItem } from '@portofa/shared';
 
 const apiBase = useApiBase();
+const { t } = useLocale();
 const reqHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const selectedCategory = ref<string>('all');
 const searchQuery = ref<string>('');
 const sortBy = ref<'trending' | 'latest' | 'top'>('trending');
 
-useHead({ title: 'Explore Karya | Portofa' });
+useHead({ title: computed(() => `${t('Explore Karya', 'Explore Works')} | Portofa`) });
 
 const { data: worksRes, pending, error, refresh } = await useAsyncData(
   'portofa-works',
@@ -72,12 +73,16 @@ onBeforeUnmount(() => {
       <div class="hero-copy">
         <h1>Showcase Works,<br /><span>Share the Process.</span></h1>
         <p>
-          Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog),
-          diskusi terbuka, dan peringkat trending real-time.
+          {{
+            t(
+              'Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog), diskusi terbuka, dan peringkat trending real-time.',
+              'A creative showcase across 5 disciplines featuring process devlogs, open feedback, and real-time trending rankings.',
+            )
+          }}
         </p>
         <div class="hero-actions">
-          <a href="#explore" class="btn btn-primary">Jelajahi Karya</a>
-          <NuxtLink to="/submit" class="btn btn-secondary">Publikasikan Karya</NuxtLink>
+          <a href="#explore" class="btn btn-primary">{{ t('Jelajahi Karya', 'Explore Works') }}</a>
+          <NuxtLink to="/submit" class="btn btn-secondary">{{ t('Publikasikan Karya', 'Publish a Work') }}</NuxtLink>
         </div>
       </div>
 
@@ -99,7 +104,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="spotlight-body">
             <div>
-              <span class="mono spotlight-tag">Unggulan #1</span>
+              <span class="mono spotlight-tag">{{ t('Unggulan #1', 'Featured #1') }}</span>
               <h2 class="spotlight-title">{{ spotlight.title }}</h2>
             </div>
             <span class="lb-score mono tnum">{{ spotlight.trendingScore }}</span>
@@ -108,8 +113,8 @@ onBeforeUnmount(() => {
 
         <aside id="trending" class="leaderboard card">
           <div class="lb-head">
-            <h2>{{ trending.length > 1 ? 'Trending Berikutnya' : 'Trending Saat Ini' }}</h2>
-            <span class="mono lb-sub">{{ trending.length > 1 ? '#2 sampai #4' : 'time-decay' }}</span>
+            <h2>{{ trending.length > 1 ? t('Trending Berikutnya', 'Up Next') : t('Trending Saat Ini', 'Trending Now') }}</h2>
+            <span class="mono lb-sub">{{ trending.length > 1 ? t('#2 sampai #4', '#2 to #4') : 'time-decay' }}</span>
           </div>
           <hr class="divider" />
           <ol v-if="secondaryTrending.length" class="lb-list">
@@ -121,7 +126,7 @@ onBeforeUnmount(() => {
               </NuxtLink>
             </li>
           </ol>
-          <p v-else class="lb-empty">Belum ada karya trending.</p>
+          <p v-else class="lb-empty">{{ t('Belum ada karya trending.', 'No trending works yet.') }}</p>
         </aside>
       </div>
     </section>
@@ -137,9 +142,10 @@ onBeforeUnmount(() => {
       />
 
       <div v-if="error" class="card empty-state">
-        <h3>Backend API belum aktif</h3>
+        <h3>{{ t('Backend API belum aktif', 'Backend API is unavailable') }}</h3>
         <p>
-          Pastikan server Express berjalan di <code class="mono">{{ apiBase }}</code> lalu muat ulang halaman.
+          {{ t('Pastikan server Express berjalan di', 'Make sure the Express server is running at') }}
+          <code class="mono">{{ apiBase }}</code> {{ t('lalu muat ulang halaman.', 'and reload the page.') }}
         </p>
       </div>
 
@@ -148,9 +154,9 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="works.length === 0" class="card empty-state">
-        <h3>Belum ada karya yang cocok</h3>
-        <p>Coba ubah filter kategori atau kata kunci pencarian.</p>
-        <button type="button" class="btn btn-secondary reset-btn" @click="resetFilters">Reset Filter</button>
+        <h3>{{ t('Belum ada karya yang cocok', 'No matching works found') }}</h3>
+        <p>{{ t('Coba ubah filter kategori atau kata kunci pencarian.', 'Try changing the category filter or search keywords.') }}</p>
+        <button type="button" class="btn btn-secondary reset-btn" @click="resetFilters">{{ t('Reset Filter', 'Reset Filters') }}</button>
       </div>
 
       <template v-else>
@@ -159,7 +165,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="works.length > visibleCount" class="load-more-wrap">
           <button type="button" class="btn btn-secondary" @click="visibleCount += 12">
-            Muat Lebih Banyak ({{ works.length - visibleCount }} lainnya)
+            {{ t('Muat Lebih Banyak', 'Load More') }} ({{ works.length - visibleCount }})
           </button>
         </div>
       </template>
@@ -171,9 +177,9 @@ onBeforeUnmount(() => {
 .hero {
   display: grid;
   grid-template-columns: 1fr 1.35fr;
-  gap: var(--s-xl);
+  gap: clamp(18px, 2.4vw, 32px);
   align-items: center;
-  padding: var(--s-xl) 0;
+  padding: clamp(18px, 2.4vw, 32px) 0;
 }
 
 .hero-copy {
@@ -409,8 +415,8 @@ onBeforeUnmount(() => {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: var(--s-xl);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: clamp(14px, 1.8vw, 24px);
 }
 .load-more-wrap {
   margin-top: var(--s-xl);
