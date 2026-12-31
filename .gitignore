@@ -24,3 +24,4 @@ backups/
 .vscode/*
 !.vscode/extensions.json
 .agents/
+/ofaturu/

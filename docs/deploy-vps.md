@@ -1,103 +1,104 @@
-# Runbook Deploy Produksi VPS (`/opt/portofa`)
+# Panduan Deploy & Update VPS (`/opt/ofaturu`)
 
-Panduan deploy **Portofa** di VPS Linux bersama menggunakan Docker Compose dengan batas memori aman dan tanpa mengganggu proyek lain di VPS.
+Panduan siap copy-paste untuk men-deploy **Portofa** ke `/opt/ofaturu` di VPS Linux menggunakan Docker Compose, sekaligus alur kerja standar tim (untuk 1 developer) saat memperbarui website.
 
 ---
 
-## 1. Persiapan Direktori & Hak Akses
+## 1. Persiapan Folder `/opt/ofaturu` di VPS
+
+Jalankan di VPS:
 
 ```bash
-sudo mkdir -p /opt/portofa
-sudo chown "$USER":"$USER" /opt/portofa
-chmod 750 /opt/portofa
-cd /opt/portofa
+sudo mkdir -p /opt/ofaturu
+sudo chown "$USER":"$USER" /opt/ofaturu
+chmod 750 /opt/ofaturu
 ```
 
-Salin repositori ke `/opt/portofa` (atau `git clone`), lalu siapkan `.env` produksi:
+Dari komputer lokal (atau via `git clone` jika memakai GitHub), salin isi folder `ofaturu/` ke `/opt/ofaturu`:
 
 ```bash
+# Contoh dari komputer lokal (PowerShell / Git Bash / WSL):
+scp -r ./ofaturu/* user@IP_VPS:/opt/ofaturu/
+```
+
+---
+
+## 2. Buat & Kunci File `.env` di VPS
+
+Masuk ke `/opt/ofaturu` di VPS, salin `.env.example`, lalu generate secret acak:
+
+```bash
+cd /opt/ofaturu
 cp .env.example .env
-chmod 600 /opt/portofa/.env
+chmod 600 /opt/ofaturu/.env
+
+# Generate secret acak untuk diisi ke .env:
+openssl rand -hex 32   # untuk JWT_ACCESS_SECRET
+openssl rand -hex 32   # untuk JWT_REFRESH_SECRET
+openssl rand -hex 24   # untuk INTERNAL_SERVICE_TOKEN
+openssl rand -hex 16   # untuk password DB & Redis
 ```
 
----
+Edit `.env` (`nano /opt/ofaturu/.env`):
 
-## 2. Pengaturan Wajib `.env` di Produksi
-
-- **Jika masih akses via IP / port lokal (belum ada HTTPS):**
+- **Jika belum pakai domain / masih IP (`http://IP_VPS:8041`):**
   ```env
   NODE_ENV=production
   PORTOFA_HTTP_PORT=8041
   COOKIE_SECURE=false
   ALLOWED_ORIGINS=http://IP_VPS:8041
-  NUXT_PUBLIC_API_BASE=/api/v1
-  NUXT_API_INTERNAL_BASE=http://api-gateway:4000/api/v1
+  GOOGLE_REDIRECT_URI=http://IP_VPS:8041/api/v1/auth/google/callback
   ```
-- **Jika domain + HTTPS sudah aktif:**
+- **Jika sudah pakai Domain + HTTPS (`https://domainkamu.com`):**
   ```env
   NODE_ENV=production
+  PORTOFA_HTTP_PORT=8041
   COOKIE_SECURE=true
-  ALLOWED_ORIGINS=https://portofa.domainkamu.com
-  GOOGLE_REDIRECT_URI=https://portofa.domainkamu.com/api/v1/auth/google/callback
+  ALLOWED_ORIGINS=https://domainkamu.com
+  GOOGLE_REDIRECT_URI=https://domainkamu.com/api/v1/auth/google/callback
   ```
-- Jika mengaktifkan **Google SSO**, isi juga `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`, lalu daftarkan callback URL di Google Cloud Console.
-- Ganti seluruh placeholder `GANTI_*` dengan string acak kuat (`openssl rand -hex 32`).
 
 ---
 
-## 3. Jalankan Stack & Verifikasi
+## 3. Jalankan Website & Verifikasi
 
 ```bash
-cd /opt/portofa
+cd /opt/ofaturu
 docker compose up -d --build
 docker compose ps
 curl -s http://127.0.0.1:8041/api/v1/health
 ```
 
-> **Peringatan VPS Bersama:**
-> - **Dilarang** menjalankan `docker system prune -a` atau `docker volume prune` secara global karena dapat menghapus container/volume milik mahasiswa atau proyek lain di VPS bersama.
-> - Gunakan `docker compose down` hanya di dalam `/opt/portofa` bila perlu menghentikan stack Portofa (jangan pakai `-v` agar data MySQL & upload tidak terhapus).
-
----
-
-## 4. Estimasi Anggaran RAM Container
-
-| Container | `mem_limit` | Catatan |
-| :--- | :--- | :--- |
-| `portofa-mysql` | `400m` | `innodb_buffer_pool_size=128M`, `performance_schema=OFF` |
-| `portofa-redis` | `128m` | `--maxmemory 96mb --maxmemory-policy allkeys-lru` |
-| `portofa-web` | `256m` | Nuxt SSR Nitro (`USER node`) |
-| `portofa-api-gateway` | `256m` | Express Gateway + Scalar API Docs |
-| `portofa-media-service` | `256m` | Sharp WebP |
-| `portofa-auth-service` | `192m` | JWT & bcryptjs |
-| `portofa-showcase-service` | `192m` | CRUD & devlog |
-| `portofa-interaction-service` | `192m` | Interaksi & BullMQ Worker |
-| `portofa-ranking-service` | `160m` | Redis Sorted Set & snapshot |
-| `portofa-nginx` | `64m` | Reverse proxy `127.0.0.1:8041:80` |
-
----
-
-## 5. Menghubungkan Domain + SSL (Opsional Saat Domain Siap)
-
-Di reverse proxy utama VPS (host Nginx / Caddy), arahkan `portofa.domainkamu.com` ke `http://127.0.0.1:8041`:
-
-```nginx
-server {
-    listen 80;
-    server_name portofa.domainkamu.com;
-
-    location / {
-        proxy_pass http://127.0.0.1:8041;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-Lalu pasang SSL via Certbot (`sudo certbot --nginx -d portofa.domainkamu.com`), ubah `COOKIE_SECURE=true` dan `ALLOWED_ORIGINS` di `/opt/portofa/.env`, lalu restart gateway & auth:
+Jika menggunakan domain di VPS, arahkan Nginx/Caddy host ke `http://127.0.0.1:8041`, pasang SSL dengan Certbot (`sudo certbot --nginx -d domainkamu.com`), lalu ubah `COOKIE_SECURE=true` dan restart:
 
 ```bash
 docker compose up -d auth-service api-gateway
 ```
+
+> **Catatan Keamanan VPS Bersama:** Jangan jalankan `docker system prune -a` atau `docker volume prune` secara global jika ada proyek lain di VPS. Gunakan `docker compose down` (tanpa `-v`) di dalam `/opt/ofaturu`.
+
+---
+
+## 4. Alur Update Website (Workflow Tim untuk 1 Orang)
+
+Agar aman seperti standar tim walau dikerjakan sendiri:
+
+1. **Edit & Uji di Lokal**: Ubah kode di repo lokal, test dengan `docker compose up -d --build`, lalu commit & push ke Git (`main`).
+2. **Update di VPS (Otomatis Backup + Rebuild)**:
+   ```bash
+   cd /opt/ofaturu
+   bash infra/scripts/update.sh
+   ```
+   Skrip `update.sh` otomatis:
+   - Membackup MySQL terlebih dahulu (`infra/scripts/backup.sh`),
+   - Menarik commit terbaru (`git pull --ff-only`),
+   - Build ulang container yang berubah (`docker compose up -d --build`),
+   - Merestart Nginx dan mengecek `/api/v1/health`.
+3. **Jika Update Tanpa Git (via `scp` / `rsync`)**:
+   ```bash
+   rsync -av --exclude='.env' --exclude='node_modules' ./ofaturu/ user@IP_VPS:/opt/ofaturu/
+   ssh user@IP_VPS "bash /opt/ofaturu/infra/scripts/update.sh"
+   ```
+4. **Rollback Cepat jika Error**:
+   - Restore database: `bash /opt/ofaturu/infra/scripts/restore.sh <file-backup.sql.gz>`
+   - Kembali ke commit sebelumnya: `git checkout <commit-sebelumnya> && docker compose up -d --build`

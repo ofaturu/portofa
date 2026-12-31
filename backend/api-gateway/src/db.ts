@@ -15,12 +15,31 @@ import { SEED_WORKS } from './data/seed.js';
 
 const MYSQL_HOST = process.env.MYSQL_HOST || '127.0.0.1';
 const MYSQL_PORT = Number(process.env.MYSQL_PORT || 3306);
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+function dbPassword(envName: string, devFallback: string): string {
+  const val = process.env[envName];
+  if (val) return val;
+  if (IS_PROD) throw new Error(`[api-gateway] ${envName} wajib diisi di production.`);
+  return devFallback;
+}
+
+export const authPool = mysql.createPool({
+  host: MYSQL_HOST,
+  port: MYSQL_PORT,
+  user: process.env.DB_AUTH_USER || 'portofa_auth_u',
+  password: dbPassword('DB_AUTH_PASSWORD', 'PortofaAuthDev2026!'),
+  database: 'portofa_auth',
+  waitForConnections: true,
+  connectionLimit: 5,
+  allowPublicKeyRetrieval: true,
+} as mysql.PoolOptions);
 
 export const showcasePool = mysql.createPool({
   host: MYSQL_HOST,
   port: MYSQL_PORT,
   user: process.env.DB_SHOWCASE_USER || 'portofa_showcase_u',
-  password: process.env.DB_SHOWCASE_PASSWORD || 'PortofaShowDev2026!',
+  password: dbPassword('DB_SHOWCASE_PASSWORD', 'PortofaShowDev2026!'),
   database: 'portofa_showcase',
   waitForConnections: true,
   connectionLimit: 10,
@@ -31,7 +50,7 @@ export const interactionPool = mysql.createPool({
   host: MYSQL_HOST,
   port: MYSQL_PORT,
   user: process.env.DB_INTERACTION_USER || 'portofa_interact_u',
-  password: process.env.DB_INTERACTION_PASSWORD || 'PortofaInterDev2026!',
+  password: dbPassword('DB_INTERACTION_PASSWORD', 'PortofaInterDev2026!'),
   database: 'portofa_interaction',
   waitForConnections: true,
   connectionLimit: 10,
@@ -180,8 +199,8 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
     const workId = randomUUID();
     const authorId = randomUUID();
     await showcasePool.query(
-      `INSERT INTO works (id, slug, author_id, author_name, category, title, summary, description, tags, metadata, external_url, repo_url, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`,
+      `INSERT INTO works (id, slug, author_id, author_name, category, title, summary, description, tags, metadata, external_url, repo_url, cover_image_url, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`,
       [
         workId,
         w.slug,
@@ -195,6 +214,7 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
         JSON.stringify(w.metadata),
         w.externalUrl || null,
         w.repoUrl || null,
+        w.coverImageUrl || null,
         new Date(w.createdAt),
       ],
     );

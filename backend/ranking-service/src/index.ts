@@ -4,13 +4,23 @@ import { Redis } from 'ioredis';
 import { CATEGORY_LIST, calcTrendingScore, parseJson, type DevlogItem, type WorkCategory, type WorkItem } from '@portofa/shared';
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 4005);
+const IS_PROD = process.env.NODE_ENV === 'production';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
+
+function dbPassword(envName: string, devFallback: string): string {
+  const val = process.env[envName];
+  if (val) return val;
+  if (IS_PROD) throw new Error(`[ranking-service] ${envName} wajib diisi di production.`);
+  return devFallback;
+}
 
 const showcasePool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_SHOWCASE_USER || 'portofa_showcase_u',
-  password: process.env.DB_SHOWCASE_PASSWORD || 'PortofaShowDev2026!',
+  password: dbPassword('DB_SHOWCASE_PASSWORD', 'PortofaShowDev2026!'),
   database: 'portofa_showcase',
   waitForConnections: true,
   connectionLimit: 10,
@@ -21,7 +31,7 @@ const interactionPool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_INTERACTION_USER || 'portofa_interact_u',
-  password: process.env.DB_INTERACTION_PASSWORD || 'PortofaInterDev2026!',
+  password: dbPassword('DB_INTERACTION_PASSWORD', 'PortofaInterDev2026!'),
   database: 'portofa_interaction',
   waitForConnections: true,
   connectionLimit: 10,
@@ -95,9 +105,6 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-const IS_PROD = process.env.NODE_ENV === 'production';
-const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
-
 app.post('/internal/recalc/:workId', async (req: Request, res: Response) => {
   if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
     res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
@@ -112,6 +119,10 @@ app.post('/internal/recalc/:workId', async (req: Request, res: Response) => {
 });
 
 app.get('/trending', async (req: Request, res: Response) => {
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
   const category = typeof req.query.category === 'string' ? req.query.category : 'all';
   const limit = Math.min(20, Math.max(1, Number(req.query.limit || 5)));
   const zkey =

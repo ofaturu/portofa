@@ -25,6 +25,22 @@ export default defineNuxtConfig({
           name: 'description',
           content: 'Ruang pamer karya, proses kreatif, dan apresiasi komunitas lintas 5 bidang.',
         },
+        { name: 'theme-color', content: '#0b111e' },
+        { name: 'robots', content: 'index, follow' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'Portofa' },
+        { property: 'og:title', content: 'Portofa | Showcase Works, Share the Process' },
+        {
+          property: 'og:description',
+          content: 'Ruang pamer karya, proses kreatif, dan apresiasi komunitas lintas 5 bidang.',
+        },
+        { property: 'og:image', content: '/images/logo-dark.png' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'Portofa | Showcase Works, Share the Process' },
+        {
+          name: 'twitter:description',
+          content: 'Ruang pamer karya, proses kreatif, dan apresiasi komunitas lintas 5 bidang.',
+        },
       ],
       script: [
         {

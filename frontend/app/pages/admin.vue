@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CATEGORY_LIST, type ApiResponse } from '@portofa/shared';
 
+definePageMeta({ middleware: 'admin' });
 useHead({ title: 'Backend Console | Portofa' });
 const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();

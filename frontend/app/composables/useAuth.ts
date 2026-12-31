@@ -6,9 +6,11 @@ export function useAuth() {
   const authReady = useState<boolean>('portofa-auth-ready', () => false);
 
   async function fetchMe() {
+    const reqHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
     try {
       const res = await $fetch<ApiResponse<AuthUser>>(`${apiBase}/auth/me`, {
         credentials: 'include',
+        headers: reqHeaders,
       });
       user.value = res.success ? res.data : null;
     } catch (err: any) {
@@ -18,6 +20,7 @@ export function useAuth() {
           const refRes = await $fetch<ApiResponse<{ user: AuthUser }>>(`${apiBase}/auth/refresh`, {
             method: 'POST',
             credentials: 'include',
+            headers: reqHeaders,
           });
           user.value = refRes.success ? refRes.data.user : null;
           return user.value;

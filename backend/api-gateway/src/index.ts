@@ -4,17 +4,22 @@ import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
 import { apiReference } from '@scalar/express-api-reference';
 import { CATEGORY_LIST, type ApiResponse, type UserRole } from '@portofa/shared';
-import { redis, seedDatabaseIfEmpty, showcasePool } from './db.js';
+import { authPool, redis, seedDatabaseIfEmpty, showcasePool } from './db.js';
 import { openApiSpec } from './swagger.js';
 import { createAdminRouter } from './admin.js';
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4000);
 const IS_PROD = process.env.NODE_ENV === 'production';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
 if (!ACCESS_SECRET) {
   throw new Error('[api-gateway] JWT_ACCESS_SECRET wajib diisi di production.');
+}
+if (IS_PROD && !INTERNAL_TOKEN) {
+  throw new Error('[api-gateway] INTERNAL_SERVICE_TOKEN wajib diisi di production.');
 }
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://auth-service:4001';
@@ -42,6 +47,13 @@ app.use(
   }),
 );
 app.use(cookieParser());
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 // Biarkan upload multipart lewat sebagai raw stream ke media-service
 app.use((req, res, next) => {
@@ -105,7 +117,15 @@ function verifyAuth(required: boolean) {
     }
 
     try {
-      const decoded = jwt.verify(token, ACCESS_SECRET) as { sub: string; name: string; role: UserRole; jti?: string };
+      const decoded = jwt.verify(token, ACCESS_SECRET) as { sub: string; name: string; role: UserRole; jti?: string; type?: string };
+      if (decoded.type && decoded.type !== 'access') {
+        if (required) {
+          res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN_TYPE', message: 'Token tidak valid untuk akses ini.' } });
+          return;
+        }
+        next();
+        return;
+      }
       if (decoded.jti) {
         const blocked = await redis.get(`portofa:bl:${decoded.jti}`);
         if (blocked) {
@@ -141,6 +161,7 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
     if (req.headers.cookie) headers.cookie = req.headers.cookie;
     if (req.headers.authorization) headers.authorization = req.headers.authorization;
     if (req.ip) headers['x-forwarded-for'] = req.ip;
+    if (INTERNAL_TOKEN) headers['x-internal-token'] = INTERNAL_TOKEN;
     if (req.user) {
       headers['x-user-id'] = req.user.id;
       headers['x-user-name'] = req.user.name;
@@ -172,14 +193,25 @@ async function proxyJson(req: Request, res: Response, targetBase: string, target
   } catch (err: any) {
     res.status(502).json({
       success: false,
-      error: { code: 'BAD_GATEWAY', message: `Layanan internal tidak merespons: ${err?.message || 'unknown'}` },
+      error: {
+        code: 'BAD_GATEWAY',
+        message: IS_PROD ? 'Layanan internal sedang tidak tersedia.' : `Layanan internal tidak merespons: ${err?.message || 'unknown'}`,
+      },
     });
   }
 }
 
-// Scalar Dark Mode API Docs (/api/v1/docs & /docs), bisa dimatikan dengan ENABLE_SWAGGER=false
+function requireAdminDocs(req: Request, res: Response, next: NextFunction) {
+  if (!req.user || req.user.role !== 'admin') {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Dokumentasi API hanya dapat diakses oleh Admin.' } });
+    return;
+  }
+  next();
+}
+
+// Scalar Dark Mode API Docs (/api/v1/docs & /docs), dikunci hanya untuk Admin
 if (process.env.ENABLE_SWAGGER !== 'false') {
-  app.get('/api/v1/openapi.json', (_req, res) => {
+  app.get('/api/v1/openapi.json', verifyAuth(true), requireAdminDocs, (_req, res) => {
     res.json(openApiSpec);
   });
   const scalarHandler = apiReference({
@@ -199,8 +231,8 @@ if (process.env.ENABLE_SWAGGER !== 'false') {
       }
     `,
   });
-  app.use('/api/v1/docs', scalarHandler);
-  app.use('/docs', scalarHandler);
+  app.use('/api/v1/docs', verifyAuth(true), requireAdminDocs, scalarHandler);
+  app.use('/docs', verifyAuth(true), requireAdminDocs, scalarHandler);
 }
 
 // Backend Admin Console API (/api/v1/admin/*)
@@ -305,16 +337,6 @@ app.get('/api/v1/creators/:id', async (req, res) => {
       avatarUrl?: string;
       socialLinks?: Record<string, string>;
     } | null = null;
-    const mysqlMod = await import('mysql2/promise');
-    const authPool = mysqlMod.createPool({
-      host: process.env.MYSQL_HOST || '127.0.0.1',
-      port: Number(process.env.MYSQL_PORT || 3306),
-      user: process.env.DB_AUTH_USER || 'portofa_auth_u',
-      password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
-      database: 'portofa_auth',
-      connectionLimit: 2,
-      allowPublicKeyRetrieval: true,
-    } as any);
     try {
       const [uRows] = await authPool.query<any[]>(
         'SELECT id, name, role, bio, portfolio_url, avatar_url, social_links FROM users WHERE id = ? OR LOWER(name) = LOWER(?) LIMIT 1',
@@ -346,8 +368,6 @@ app.get('/api/v1/creators/:id', async (req, res) => {
       if (uRows.length > 0) {
         profile = { id: String(uRows[0]!.id), name: String(uRows[0]!.name), role: String(uRows[0]!.role) };
       }
-    } finally {
-      await authPool.end();
     }
 
     if (!profile && creatorWorks.length === 0) {
@@ -364,11 +384,23 @@ app.get('/api/v1/creators/:id', async (req, res) => {
       },
     });
   } catch (err: any) {
-    res.status(502).json({ success: false, error: { code: 'CREATOR_FETCH_FAILED', message: err?.message || 'Gagal memuat profil kreator.' } });
+    res.status(502).json({
+      success: false,
+      error: { code: 'CREATOR_FETCH_FAILED', message: IS_PROD ? 'Gagal memuat profil kreator.' : err?.message || 'Gagal memuat profil kreator.' },
+    });
   }
 });
 
-// Auth Service Proxy
+// Auth Service Proxy (brute-force rate limit lebih ketat untuk login & reset)
+app.post('/api/v1/auth/login', rateLimit('auth-login', 10, 900), (req, res) => {
+  void proxyJson(req, res, AUTH_SERVICE_URL, '/login');
+});
+app.post('/api/v1/auth/forgot-password', rateLimit('auth-forgot', 5, 900), (req, res) => {
+  void proxyJson(req, res, AUTH_SERVICE_URL, '/forgot-password');
+});
+app.post('/api/v1/auth/reset-password', rateLimit('auth-reset', 10, 900), (req, res) => {
+  void proxyJson(req, res, AUTH_SERVICE_URL, '/reset-password');
+});
 app.all('/api/v1/auth/*', rateLimit('auth', 30, 60), (req, res) => {
   const subPath = req.path.replace('/api/v1/auth', '');
   void proxyJson(req, res, AUTH_SERVICE_URL, subPath);
@@ -384,12 +416,14 @@ app.post('/api/v1/media/upload', rateLimit('media-upload', 15, 60), verifyAuth(t
     const bodyBuf = Buffer.concat(chunks);
     const queryIdx = req.originalUrl.indexOf('?');
     const queryStr = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
+    const uploadHeaders: Record<string, string> = {
+      'content-type': req.headers['content-type'] || 'application/octet-stream',
+      'x-user-id': req.user?.id || '',
+    };
+    if (INTERNAL_TOKEN) uploadHeaders['x-internal-token'] = INTERNAL_TOKEN;
     const upstream = await fetch(`${MEDIA_SERVICE_URL}/upload${queryStr}`, {
       method: 'POST',
-      headers: {
-        'content-type': req.headers['content-type'] || 'application/octet-stream',
-        'x-user-id': req.user?.id || '',
-      },
+      headers: uploadHeaders,
       body: bodyBuf,
     });
     const text = await upstream.text();
@@ -397,7 +431,7 @@ app.post('/api/v1/media/upload', rateLimit('media-upload', 15, 60), verifyAuth(t
   } catch (err: any) {
     res.status(502).json({
       success: false,
-      error: { code: 'MEDIA_GATEWAY_ERROR', message: err?.message || 'Gagal menghubungi media-service.' },
+      error: { code: 'MEDIA_GATEWAY_ERROR', message: IS_PROD ? 'Gagal menghubungi media-service.' : err?.message || 'Gagal menghubungi media-service.' },
     });
   }
 });

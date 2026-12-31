@@ -192,7 +192,8 @@ async function submitReset() {
 
 <style scoped>
 .auth-wrap {
-  max-width: 440px;
+  max-width: 480px;
+  margin: 0 auto;
   padding-top: var(--s-2xl);
 }
 .auth-card {

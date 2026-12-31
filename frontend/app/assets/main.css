@@ -22,6 +22,7 @@ html[data-theme='dark'] {
   --art-b: #1b2230;
   --art-stroke: rgba(255, 255, 255, 0.1);
   --danger-text: #fca5a5;
+  --aside-scrim: linear-gradient(125deg, rgba(19, 22, 28, 0.94) 20%, rgba(19, 22, 28, 0.8) 58%, rgba(19, 22, 28, 0.56) 100%);
 
   /* Typography */
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -76,6 +77,7 @@ html[data-theme='light'] {
   --art-b: #e5eaf1;
   --art-stroke: rgba(15, 23, 42, 0.08);
   --danger-text: #b91c1c;
+  --aside-scrim: linear-gradient(125deg, rgba(255, 255, 255, 0.95) 22%, rgba(255, 255, 255, 0.84) 58%, rgba(255, 255, 255, 0.62) 100%);
   --elev-low: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03);
   --elev-med: 0 1px 0 0 rgba(15, 23, 42, 0.07);
   --elev-high: 0 0 0 1px rgba(15, 23, 42, 0.11), 0 12px 28px -8px rgba(15, 23, 42, 0.1);
@@ -113,6 +115,10 @@ html[data-theme='light'] {
 }
 
 html,
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);
@@ -161,13 +167,16 @@ input,
 textarea,
 select {
   font-family: inherit;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .container {
   width: 100%;
-  max-width: 1520px;
+  max-width: 1720px;
   margin: 0 auto;
-  padding: 0 clamp(14px, 2.8vw, 40px);
+  padding: 0 clamp(16px, 3vw, 48px);
 }
 
 .mono {
@@ -252,6 +261,8 @@ select {
 }
 
 .input {
+  width: 100%;
+  min-width: 0;
   background-color: var(--surface);
   color: var(--heading);
   border: 0;

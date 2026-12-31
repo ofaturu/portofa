@@ -16,15 +16,25 @@ import {
 } from '@portofa/shared';
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4002);
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
+
+function dbPassword(envName: string, devFallback: string): string {
+  const val = process.env[envName];
+  if (val) return val;
+  if (IS_PROD) throw new Error(`[showcase-service] ${envName} wajib diisi di production.`);
+  return devFallback;
+}
 
 const showcasePool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_SHOWCASE_USER || 'portofa_showcase_u',
-  password: process.env.DB_SHOWCASE_PASSWORD || 'PortofaShowDev2026!',
+  password: dbPassword('DB_SHOWCASE_PASSWORD', 'PortofaShowDev2026!'),
   database: 'portofa_showcase',
   waitForConnections: true,
   connectionLimit: 10,
@@ -35,7 +45,7 @@ const interactionPool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_INTERACTION_USER || 'portofa_interact_u',
-  password: process.env.DB_INTERACTION_PASSWORD || 'PortofaInterDev2026!',
+  password: dbPassword('DB_INTERACTION_PASSWORD', 'PortofaInterDev2026!'),
   database: 'portofa_interaction',
   waitForConnections: true,
   connectionLimit: 10,
@@ -46,7 +56,7 @@ const authPool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_AUTH_USER || 'portofa_auth_u',
-  password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
+  password: dbPassword('DB_AUTH_PASSWORD', 'PortofaAuthDev2026!'),
   database: 'portofa_auth',
   waitForConnections: true,
   connectionLimit: 5,
@@ -73,6 +83,17 @@ redis.on('error', (err: Error) => {
 });
 
 app.use(express.json({ limit: '2mb' }));
+app.use((req, res, next) => {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
+  next();
+});
 
 async function invalidateWorksCache(): Promise<void> {
   await scanAndDel(redis, 'portofa:cache:works:*');
@@ -275,6 +296,10 @@ app.get('/works', async (req: Request, res: Response) => {
   const bookmarked = req.query.bookmarked === 'true';
   const mine = req.query.mine === 'true';
   const authUserId = String(req.headers['x-user-id'] || '');
+  if ((mine || bookmarked) && !authUserId) {
+    res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Login terlebih dahulu untuk melihat daftar ini.' } });
+    return;
+  }
   const viewer = authUserId || req.ip || 'anon';
   const cacheKey = `portofa:cache:works:${category}:${sort}:${q || '_'}`;
 
@@ -324,8 +349,9 @@ app.get('/works', async (req: Request, res: Response) => {
 });
 
 app.get('/works/:slug', async (req: Request, res: Response) => {
-  const viewer = String(req.headers['x-user-id'] || req.ip || 'anon');
-  const rows = await fetchWorks(viewer, String(req.params.slug));
+  const authUserId = String(req.headers['x-user-id'] || '');
+  const viewer = authUserId || req.ip || 'anon';
+  const rows = await fetchWorks(viewer, String(req.params.slug), authUserId || undefined);
   const work = rows[0];
   if (!work) {
     res.status(404).json({ success: false, error: { code: 'WORK_NOT_FOUND', message: 'Karya tidak ditemukan.' } });
@@ -351,11 +377,23 @@ app.post('/works', async (req: Request, res: Response) => {
     res.status(400).json({ success: false, error: { code: 'INVALID_SUMMARY', message: 'Ringkasan minimal 10 karakter.' } });
     return;
   }
+  if (req.body?.acceptedTerms !== true) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'TERMS_NOT_ACCEPTED', message: 'Anda wajib menyetujui Ketentuan Publikasi Karya terlebih dahulu.' },
+    });
+    return;
+  }
 
+  const authUserId = String(req.headers['x-user-id'] || '');
+  if (!authUserId) {
+    res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Login terlebih dahulu untuk mempublikasikan karya.' } });
+    return;
+  }
   const rawCat = typeof payload.category === 'string' ? payload.category.trim() : '';
   const category = (rawCat && (await isValidCategory(rawCat)) ? rawCat : 'web-software-iot') as WorkCategory;
   const workId = randomUUID();
-  const authorId = String(req.headers['x-user-id'] || randomUUID());
+  const authorId = authUserId;
   const authorName = String(req.headers['x-user-name'] || payload.authorName?.trim() || 'Kreator Portofa');
   const slug = makeSlug(payload.title);
   const now = new Date();

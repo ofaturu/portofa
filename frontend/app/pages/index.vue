@@ -9,6 +9,24 @@ const searchQuery = ref<string>('');
 const sortBy = ref<'trending' | 'latest' | 'top'>('trending');
 
 useHead({ title: computed(() => `${t('Explore Karya', 'Explore Works')} | Portofa`) });
+useSeoMeta({
+  ogTitle: () => `${t('Explore Karya', 'Explore Works')} | Portofa`,
+  description: () =>
+    t(
+      'Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog) dan peringkat trending real-time.',
+      'A creative showcase across 5 disciplines featuring process devlogs, open feedback, and real-time trending rankings.',
+    ),
+  ogDescription: () =>
+    t(
+      'Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog) dan peringkat trending real-time.',
+      'A creative showcase across 5 disciplines featuring process devlogs, open feedback, and real-time trending rankings.',
+    ),
+});
+
+function scrollToExplore() {
+  if (!import.meta.client) return;
+  document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 const { data: worksRes, pending, error, refresh } = await useAsyncData(
   'portofa-works',
@@ -32,8 +50,13 @@ const { data: trendingRes } = await useAsyncData('portofa-trending', () =>
 );
 
 const works = computed(() => worksRes.value?.data || []);
-const visibleCount = ref(12);
-const visibleWorks = computed(() => works.value.slice(0, visibleCount.value));
+const PAGE_SIZE = 15;
+const currentPage = ref(1);
+const totalPages = computed(() => Math.max(1, Math.ceil(works.value.length / PAGE_SIZE)));
+const paginatedWorks = computed(() => {
+  const start = (currentPage.value - 1) * PAGE_SIZE;
+  return works.value.slice(start, start + PAGE_SIZE);
+});
 const trending = computed(() => trendingRes.value?.data || []);
 const spotlight = computed(() => trending.value[0] || works.value[0] || null);
 const secondaryTrending = computed(() =>
@@ -41,8 +64,14 @@ const secondaryTrending = computed(() =>
 );
 
 watch([selectedCategory, sortBy, searchQuery], () => {
-  visibleCount.value = 12;
+  currentPage.value = 1;
 });
+
+function goToPage(page: number) {
+  if (page < 1 || page > totalPages.value) return;
+  currentPage.value = page;
+  scrollToExplore();
+}
 
 function onSearchSubmit() {
   refresh();
@@ -70,64 +99,84 @@ onBeforeUnmount(() => {
 <template>
   <div class="container">
     <section class="hero">
-      <div class="hero-copy">
-        <h1>Showcase Works,<br /><span>Share the Process.</span></h1>
-        <p>
-          {{
-            t(
-              'Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog), diskusi terbuka, dan peringkat trending real-time.',
-              'A creative showcase across 5 disciplines featuring process devlogs, open feedback, and real-time trending rankings.',
-            )
-          }}
-        </p>
-        <div class="hero-actions">
-          <a href="#explore" class="btn btn-primary">{{ t('Jelajahi Karya', 'Explore Works') }}</a>
-          <NuxtLink to="/submit" class="btn btn-secondary">{{ t('Publikasikan Karya', 'Publish a Work') }}</NuxtLink>
+      <div class="hero-main">
+        <div class="hero-copy">
+          <span class="hero-badge mono">PORTOFA SHOWCASE HUB</span>
+          <h1>Showcase Works,<br /><span>Share the Process.</span></h1>
+          <p>
+            {{
+              t(
+                'Ruang pamer karya lintas 5 bidang kreatif lengkap dengan catatan proses (devlog), diskusi terbuka, dan peringkat trending real-time.',
+                'A creative showcase across 5 disciplines featuring process devlogs, open feedback, and real-time trending rankings.',
+              )
+            }}
+          </p>
+          <div class="hero-actions">
+            <a href="#explore" class="btn btn-primary" @click.prevent="scrollToExplore">{{ t('Jelajahi Karya', 'Explore Works') }}</a>
+            <NuxtLink to="/submit" class="btn btn-secondary">{{ t('Publikasikan Karya', 'Publish a Work') }}</NuxtLink>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-item">
+              <span class="stat-val mono">5</span>
+              <span class="stat-lbl">{{ t('Kategori Kreatif', 'Creative Categories') }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val mono">Devlog</span>
+              <span class="stat-lbl">{{ t('Catatan Proses Rilis', 'Release Process Logs') }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val mono">WebP</span>
+              <span class="stat-lbl">{{ t('Tanpa EXIF GPS', 'GPS EXIF Stripped') }}</span>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="hero-right">
-        <NuxtLink v-if="spotlight" :to="`/works/${spotlight.slug}`" class="spotlight card">
-          <div class="spotlight-art">
-            <img
-              v-if="spotlight.coverImageUrl"
-              :src="spotlight.coverImageUrl"
-              :alt="spotlight.title"
-              width="640"
-              height="360"
-              fetchpriority="high"
-              class="spotlight-img"
-            />
-            <div v-else class="spotlight-placeholder" aria-hidden="true">
-              <span class="spotlight-monogram mono">{{ spotlight.title.slice(0, 2).toUpperCase() }}</span>
+        <div class="hero-right">
+          <NuxtLink v-if="spotlight" :to="`/works/${spotlight.slug}`" class="spotlight card">
+            <div
+              class="spotlight-art"
+              :style="!spotlight.coverImageUrl && spotlight.coverPattern ? { background: spotlight.coverPattern } : undefined"
+            >
+              <img
+                v-if="spotlight.coverImageUrl"
+                :src="spotlight.coverImageUrl"
+                :alt="spotlight.title"
+                width="640"
+                height="360"
+                fetchpriority="high"
+                class="spotlight-img"
+              />
+              <div v-else class="spotlight-placeholder" aria-hidden="true">
+                <span class="spotlight-monogram mono">{{ spotlight.title.slice(0, 2).toUpperCase() }}</span>
+              </div>
             </div>
-          </div>
-          <div class="spotlight-body">
-            <div>
-              <span class="mono spotlight-tag">{{ t('Unggulan #1', 'Featured #1') }}</span>
-              <h2 class="spotlight-title">{{ spotlight.title }}</h2>
+            <div class="spotlight-body">
+              <div>
+                <span class="mono spotlight-tag">{{ t('Unggulan #1', 'Featured #1') }}</span>
+                <h2 class="spotlight-title">{{ spotlight.title }}</h2>
+              </div>
+              <span class="lb-score mono tnum">{{ spotlight.trendingScore }}</span>
             </div>
-            <span class="lb-score mono tnum">{{ spotlight.trendingScore }}</span>
-          </div>
-        </NuxtLink>
+          </NuxtLink>
 
-        <aside id="trending" class="leaderboard card">
-          <div class="lb-head">
-            <h2>{{ trending.length > 1 ? t('Trending Berikutnya', 'Up Next') : t('Trending Saat Ini', 'Trending Now') }}</h2>
-            <span class="mono lb-sub">{{ trending.length > 1 ? t('#2 sampai #4', '#2 to #4') : 'time-decay' }}</span>
-          </div>
-          <hr class="divider" />
-          <ol v-if="secondaryTrending.length" class="lb-list">
-            <li v-for="(item, idx) in secondaryTrending" :key="item.id">
-              <NuxtLink :to="`/works/${item.slug}`" class="lb-item">
-                <span class="lb-rank mono tnum">0{{ trending.length > 1 ? idx + 2 : idx + 1 }}</span>
-                <span class="lb-title">{{ item.title }}</span>
-                <span class="lb-score mono tnum">{{ item.trendingScore }}</span>
-              </NuxtLink>
-            </li>
-          </ol>
-          <p v-else class="lb-empty">{{ t('Belum ada karya trending.', 'No trending works yet.') }}</p>
-        </aside>
+          <aside id="trending" class="leaderboard card">
+            <div class="lb-head">
+              <h2>{{ trending.length > 1 ? t('Trending Berikutnya', 'Up Next') : t('Trending Saat Ini', 'Trending Now') }}</h2>
+              <span class="mono lb-sub">{{ trending.length > 1 ? t('#2 sampai #4', '#2 to #4') : 'time-decay' }}</span>
+            </div>
+            <hr class="divider" />
+            <ol v-if="secondaryTrending.length" class="lb-list">
+              <li v-for="(item, idx) in secondaryTrending" :key="item.id">
+                <NuxtLink :to="`/works/${item.slug}`" class="lb-item">
+                  <span class="lb-rank mono tnum">0{{ trending.length > 1 ? idx + 2 : idx + 1 }}</span>
+                  <span class="lb-title">{{ item.title }}</span>
+                  <span class="lb-score mono tnum">{{ item.trendingScore }}</span>
+                </NuxtLink>
+              </li>
+            </ol>
+            <p v-else class="lb-empty">{{ t('Belum ada karya trending.', 'No trending works yet.') }}</p>
+          </aside>
+        </div>
       </div>
     </section>
 
@@ -161,13 +210,39 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <div class="grid">
-          <WorkCard v-for="work in visibleWorks" :key="work.id" :work="work" />
+          <WorkCard v-for="work in paginatedWorks" :key="work.id" :work="work" />
         </div>
-        <div v-if="works.length > visibleCount" class="load-more-wrap">
-          <button type="button" class="btn btn-secondary" @click="visibleCount += 12">
-            {{ t('Muat Lebih Banyak', 'Load More') }} ({{ works.length - visibleCount }})
+        <nav v-if="works.length > PAGE_SIZE" class="pagination" :aria-label="t('Navigasi halaman karya', 'Works pagination')">
+          <button
+            type="button"
+            class="btn btn-secondary page-btn"
+            :disabled="currentPage <= 1"
+            @click="goToPage(currentPage - 1)"
+          >
+            {{ t('Sebelumnya', 'Previous') }}
           </button>
-        </div>
+          <div class="page-numbers">
+            <button
+              v-for="p in totalPages"
+              :key="p"
+              type="button"
+              class="page-num mono tnum"
+              :class="{ active: p === currentPage }"
+              :aria-current="p === currentPage ? 'page' : undefined"
+              @click="goToPage(p)"
+            >
+              {{ p }}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary page-btn"
+            :disabled="currentPage >= totalPages"
+            @click="goToPage(currentPage + 1)"
+          >
+            {{ t('Berikutnya', 'Next') }}
+          </button>
+        </nav>
       </template>
     </section>
   </div>
@@ -175,22 +250,37 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .hero {
+  padding: clamp(20px, 2.5vw, 34px) 0 clamp(22px, 2.6vw, 36px);
+}
+
+.hero-main {
   display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  gap: clamp(18px, 2.4vw, 32px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: clamp(20px, 3vw, 44px);
   align-items: center;
-  padding: clamp(18px, 2.4vw, 32px) 0;
 }
 
 .hero-copy {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: var(--s-xl);
+  gap: var(--s-lg);
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--elev-low);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
 }
 
 .hero-copy h1 {
-  font-size: clamp(34px, 5vw, 50px);
+  font-size: clamp(34px, 4.6vw, 56px);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.04em;
@@ -203,9 +293,9 @@ onBeforeUnmount(() => {
 
 .hero-copy p {
   color: var(--text);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.55;
   max-width: 52ch;
 }
 
@@ -213,6 +303,31 @@ onBeforeUnmount(() => {
   display: flex;
   gap: var(--s-md);
   flex-wrap: wrap;
+}
+
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.stat-lbl {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .hero-right {
@@ -418,10 +533,45 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
   gap: clamp(14px, 1.8vw, 24px);
 }
-.load-more-wrap {
-  margin-top: var(--s-xl);
+.pagination {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: var(--s-md);
+  margin-top: var(--s-2xl);
+  flex-wrap: wrap;
+}
+.page-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.page-num {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: var(--elev-low);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.page-num:hover {
+  color: var(--heading);
+  background: var(--surface-hover);
+}
+.page-num.active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .skeleton {
@@ -448,10 +598,9 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1020px) {
-  .hero {
+  .hero-main {
     grid-template-columns: 1fr;
     gap: var(--s-lg);
-    padding: var(--s-lg) 0;
   }
 }
 @media (max-width: 860px) {

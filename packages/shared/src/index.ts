@@ -50,6 +50,7 @@ export interface AuthRegisterPayload {
   email: string;
   password: string;
   role?: 'creator' | 'player';
+  acceptedTerms?: boolean;
 }
 
 export interface AuthLoginPayload {
@@ -125,6 +126,7 @@ export interface CreateWorkPayload {
   repoUrl?: string;
   tags?: string[];
   metadata?: Record<string, string | number | boolean | string[]>;
+  acceptedTerms?: boolean;
 }
 
 export interface ApiResponse<T> {

@@ -6,17 +6,26 @@ import { randomUUID } from 'node:crypto';
 import { scanAndDel } from '@portofa/shared';
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4004);
 const RANKING_SERVICE_URL = process.env.RANKING_SERVICE_URL || 'http://ranking-service:4005';
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
+const IS_PROD = process.env.NODE_ENV === 'production';
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
+
+function dbPassword(envName: string, devFallback: string): string {
+  const val = process.env[envName];
+  if (val) return val;
+  if (IS_PROD) throw new Error(`[interaction-service] ${envName} wajib diisi di production.`);
+  return devFallback;
+}
 
 const interactionPool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_INTERACTION_USER || 'portofa_interact_u',
-  password: process.env.DB_INTERACTION_PASSWORD || 'PortofaInterDev2026!',
+  password: dbPassword('DB_INTERACTION_PASSWORD', 'PortofaInterDev2026!'),
   database: 'portofa_interaction',
   waitForConnections: true,
   connectionLimit: 10,
@@ -27,7 +36,7 @@ const showcasePool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_SHOWCASE_USER || 'portofa_showcase_u',
-  password: process.env.DB_SHOWCASE_PASSWORD || 'PortofaShowDev2026!',
+  password: dbPassword('DB_SHOWCASE_PASSWORD', 'PortofaShowDev2026!'),
   database: 'portofa_showcase',
   waitForConnections: true,
   connectionLimit: 5,
@@ -100,6 +109,17 @@ moderationWorker.on('failed', (job, err) => {
 });
 
 app.use(express.json({ limit: '512kb' }));
+app.use((req, res, next) => {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
+  next();
+});
 
 async function invalidateWorksCache(): Promise<void> {
   await scanAndDel(redis, 'portofa:cache:works:*');

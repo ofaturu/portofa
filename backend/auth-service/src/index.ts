@@ -4,11 +4,12 @@ import mysql from 'mysql2/promise';
 import { Redis } from 'ioredis';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { parseJson, type AuthLoginPayload, type AuthRegisterPayload, type AuthUser, type SocialLinks, type UserRole } from '@portofa/shared';
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 4001);
 const MEDIA_SERVICE_URL = process.env.MEDIA_SERVICE_URL || 'http://media-service:4003';
 const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
@@ -18,6 +19,13 @@ const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (IS_PROD ? '' : 'portofa_dev_refresh_secret');
 if (!ACCESS_SECRET || !REFRESH_SECRET) {
   throw new Error('[auth-service] JWT_ACCESS_SECRET dan JWT_REFRESH_SECRET wajib diisi di production.');
+}
+if (IS_PROD && !INTERNAL_TOKEN) {
+  throw new Error('[auth-service] INTERNAL_SERVICE_TOKEN wajib diisi di production.');
+}
+const DB_AUTH_PASSWORD = process.env.DB_AUTH_PASSWORD || (IS_PROD ? '' : 'PortofaAuthDev2026!');
+if (!DB_AUTH_PASSWORD) {
+  throw new Error('[auth-service] DB_AUTH_PASSWORD wajib diisi di production.');
 }
 const ACCESS_EXPIRES = process.env.JWT_ACCESS_EXPIRES || '15m';
 const REFRESH_EXPIRES = process.env.JWT_REFRESH_EXPIRES || '7d';
@@ -67,7 +75,7 @@ const pool = mysql.createPool({
   host: process.env.MYSQL_HOST || '127.0.0.1',
   port: Number(process.env.MYSQL_PORT || 3306),
   user: process.env.DB_AUTH_USER || 'portofa_auth_u',
-  password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
+  password: DB_AUTH_PASSWORD,
   database: 'portofa_auth',
   waitForConnections: true,
   connectionLimit: 10,
@@ -87,6 +95,17 @@ redis.on('error', (err: Error) => {
 
 app.use(express.json({ limit: '512kb' }));
 app.use(cookieParser());
+app.use((req, res, next) => {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
+  next();
+});
 
 interface TokenClaims {
   sub: string;
@@ -165,8 +184,18 @@ app.post('/register', async (req: Request, res: Response) => {
     res.status(400).json({ success: false, error: { code: 'INVALID_EMAIL', message: 'Format email tidak valid.' } });
     return;
   }
-  if (password.length < 6) {
-    res.status(400).json({ success: false, error: { code: 'INVALID_PASSWORD', message: 'Password minimal 6 karakter.' } });
+  if (password.length < 6 || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_PASSWORD', message: 'Password minimal 6 karakter, wajib ada huruf besar, angka, dan simbol.' },
+    });
+    return;
+  }
+  if (body.acceptedTerms !== true) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'TERMS_NOT_ACCEPTED', message: 'Anda wajib menyetujui Syarat & Ketentuan sebelum mendaftar.' },
+    });
     return;
   }
 
@@ -177,7 +206,7 @@ app.post('/register', async (req: Request, res: Response) => {
   }
 
   const id = randomUUID();
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, 12);
   await pool.query(
     'INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
     [id, name, email, passwordHash, role],
@@ -233,6 +262,10 @@ app.post('/refresh', async (req: Request, res: Response) => {
 
   try {
     const claims = jwt.verify(token, REFRESH_SECRET) as TokenClaims;
+    if (claims.type && claims.type !== 'refresh') {
+      res.status(401).json({ success: false, error: { code: 'INVALID_REFRESH_TOKEN', message: 'Jenis token tidak valid.' } });
+      return;
+    }
     const isBlocked = await redis.get(`portofa:bl:${claims.jti}`);
     if (isBlocked) {
       res.status(401).json({ success: false, error: { code: 'TOKEN_REVOKED', message: 'Sesi telah berakhir.' } });
@@ -269,8 +302,9 @@ app.post('/logout', async (req: Request, res: Response) => {
     }
   }
 
-  res.clearCookie('portofa_access', { path: '/' });
-  res.clearCookie('portofa_refresh', { path: '/' });
+  const clearOpts = { path: '/', httpOnly: true, secure: COOKIE_SECURE, sameSite: COOKIE_SAME_SITE };
+  res.clearCookie('portofa_access', clearOpts);
+  res.clearCookie('portofa_refresh', clearOpts);
   res.json({ success: true, data: { loggedOut: true } });
 });
 
@@ -286,6 +320,10 @@ app.get('/me', async (req: Request, res: Response) => {
 
   try {
     const claims = jwt.verify(token, ACCESS_SECRET) as TokenClaims;
+    if (claims.type && claims.type !== 'access') {
+      res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN', message: 'Jenis token tidak valid.' } });
+      return;
+    }
     const blocked = await redis.get(`portofa:bl:${claims.jti}`);
     if (blocked) {
       res.status(401).json({ success: false, error: { code: 'TOKEN_REVOKED', message: 'Sesi sudah keluar.' } });
@@ -332,6 +370,10 @@ app.patch('/me', async (req: Request, res: Response) => {
   }
   try {
     const claims = jwt.verify(token, ACCESS_SECRET) as TokenClaims;
+    if (claims.type && claims.type !== 'access') {
+      res.status(401).json({ success: false, error: { code: 'INVALID_TOKEN', message: 'Jenis token tidak valid.' } });
+      return;
+    }
     await ensureProfileColumns();
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 320) : '';
@@ -552,7 +594,7 @@ app.get('/google/callback', async (req: Request, res: Response) => {
     } else {
       const id = randomUUID();
       const name = (profile.name?.trim() || email.split('@')[0] || 'Pengguna Google').slice(0, 100);
-      const passwordHash = await bcrypt.hash(randomUUID(), 10);
+      const passwordHash = await bcrypt.hash(randomUUID(), 12);
       const avatarUrl = profile.picture || undefined;
       await pool.query(
         'INSERT INTO users (id, name, email, password_hash, role, avatar_url) VALUES (?, ?, ?, ?, ?, ?)',
@@ -636,7 +678,12 @@ app.post('/reset-password', async (req: Request, res: Response) => {
   }
 
   const storedHash = await redis.get(`portofa:reset:otp:${email}`);
-  if (!storedHash || storedHash !== hashOtp(code)) {
+  const incomingHash = hashOtp(code);
+  const otpValid =
+    Boolean(storedHash) &&
+    storedHash!.length === incomingHash.length &&
+    timingSafeEqual(Buffer.from(storedHash!), Buffer.from(incomingHash));
+  if (!otpValid) {
     res.status(400).json({
       success: false,
       error: { code: 'INVALID_OR_EXPIRED_CODE', message: 'Kode verifikasi salah atau sudah kedaluwarsa.' },
@@ -644,7 +691,7 @@ app.post('/reset-password', async (req: Request, res: Response) => {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
   await pool.query('UPDATE users SET password_hash = ? WHERE email = ?', [passwordHash, email]);
   await Promise.all([redis.del(`portofa:reset:otp:${email}`), redis.del(`portofa:reset:rl:${email}`)]);
 

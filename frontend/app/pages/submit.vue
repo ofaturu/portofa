@@ -33,6 +33,7 @@ const uploadedInfo = ref<MediaUploadResult | null>(null);
 const uploading = ref(false);
 const dragging = ref(false);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const acceptedTerms = ref(false);
 const submitting = ref(false);
 const errorMsg = ref('');
 
@@ -102,7 +103,11 @@ async function onFileDrop(event: DragEvent) {
 async function submitWork() {
   errorMsg.value = '';
   if (title.value.trim().length < 3 || summary.value.trim().length < 10) {
-    errorMsg.value = 'Judul minimal 3 karakter dan ringkasan minimal 10 karakter.';
+    errorMsg.value = t('Judul minimal 3 karakter dan ringkasan minimal 10 karakter.', 'Title must be at least 3 characters and summary at least 10 characters.');
+    return;
+  }
+  if (!acceptedTerms.value) {
+    errorMsg.value = t('Centang persetujuan Ketentuan Publikasi Karya terlebih dahulu.', 'Please agree to the Publishing Terms before submitting.');
     return;
   }
 
@@ -130,6 +135,7 @@ async function submitWork() {
         repoUrl: repoUrl.value.trim() || undefined,
         coverImageUrl: coverImageUrl.value || undefined,
         metadata,
+        acceptedTerms: acceptedTerms.value,
       },
     });
     if (res.success) {
@@ -287,9 +293,11 @@ async function submitWork() {
             />
           </label>
 
+          <TermsConsentBox v-model="acceptedTerms" scope="publish" />
+
           <div class="actions">
             <NuxtLink to="/" class="btn btn-secondary">{{ t('Batal', 'Cancel') }}</NuxtLink>
-            <button type="submit" class="btn btn-primary" :disabled="submitting || uploading">
+            <button type="submit" class="btn btn-primary" :disabled="submitting || uploading || !acceptedTerms">
               {{ submitting ? t('Menyimpan...', 'Publishing...') : t('Publikasikan Karya', 'Publish Work') }}
             </button>
           </div>
@@ -419,7 +427,7 @@ async function submitWork() {
 }
 .form-grid {
   display: grid;
-  grid-template-columns: 0.95fr 1.25fr;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
   gap: var(--s-xl);
   align-items: start;
 }
@@ -436,7 +444,7 @@ async function submitWork() {
 }
 .row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--s-md);
 }
 label {

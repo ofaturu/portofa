@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ApiResponse, WorkItem } from '@portofa/shared';
 
+const apiBase = useApiBase();
 const { user, fetchMe } = useAuth();
 const { t } = useLocale();
 useHead({ title: computed(() => `${t('Koleksi Tersimpan', 'Saved Collection')} | Portofa`) });

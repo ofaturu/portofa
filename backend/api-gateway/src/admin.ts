@@ -3,24 +3,15 @@ import mysql from 'mysql2/promise';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { CATEGORY_LIST, WORK_CATEGORIES, type UserRole, type WorkCategory } from '@portofa/shared';
-import { interactionPool, invalidateWorksCache, redis, showcasePool } from './db.js';
-
-const authPool = mysql.createPool({
-  host: process.env.MYSQL_HOST || '127.0.0.1',
-  port: Number(process.env.MYSQL_PORT || 3306),
-  user: process.env.DB_AUTH_USER || 'portofa_auth_u',
-  password: process.env.DB_AUTH_PASSWORD || 'PortofaAuthDev2026!',
-  database: 'portofa_auth',
-  waitForConnections: true,
-  connectionLimit: 5,
-  allowPublicKeyRetrieval: true,
-} as mysql.PoolOptions);
+import { authPool, interactionPool, invalidateWorksCache, redis, showcasePool } from './db.js';
 
 const IS_PROD = process.env.NODE_ENV === 'production';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || (IS_PROD ? '' : 'portofa_dev_access_secret');
 if (!ACCESS_SECRET) {
   throw new Error('[api-gateway][admin] JWT_ACCESS_SECRET wajib diisi di production.');
 }
+const ALLOW_ADMIN_CLAIM = process.env.ALLOW_ADMIN_CLAIM === 'true';
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true';
 const COOKIE_SAME_SITE = (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none') || 'lax';
 
@@ -84,6 +75,10 @@ export function createAdminRouter(serviceUrls: {
   });
 
   router.post('/claim', async (req: Request, res: Response) => {
+    if (IS_PROD && !ALLOW_ADMIN_CLAIM) {
+      res.status(403).json({ success: false, error: { code: 'CLAIM_DISABLED', message: 'Klaim admin dinonaktifkan di mode produksi.' } });
+      return;
+    }
     if (!req.user) {
       res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Login terlebih dahulu untuk mengklaim akses admin.' } });
       return;
@@ -262,7 +257,10 @@ export function createAdminRouter(serviceUrls: {
 
     if (coverUrl.startsWith('/uploads/')) {
       const filename = coverUrl.replace('/uploads/', '');
-      fetch(`${serviceUrls.media}/internal/media/${encodeURIComponent(filename)}`, { method: 'DELETE' }).catch(() => {});
+      fetch(`${serviceUrls.media}/internal/media/${encodeURIComponent(filename)}`, {
+        method: 'DELETE',
+        headers: INTERNAL_TOKEN ? { 'x-internal-token': INTERNAL_TOKEN } : undefined,
+      }).catch(() => {});
     }
 
     res.json({ success: true, data: { deletedId: id } });

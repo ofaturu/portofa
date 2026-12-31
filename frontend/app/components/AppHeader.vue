@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { user, fetchMe, logout } = useAuth();
 const { theme, initTheme, toggleTheme } = useTheme();
-const { initLocale, t } = useLocale();
+const { locale, initLocale, setLocale, t } = useLocale();
 const apiBase = useApiBase();
 const router = useRouter();
 
@@ -143,6 +143,19 @@ async function onSwitchAccount() {
         <template v-else>
           <NuxtLink to="/login" class="btn btn-secondary cta-sm" @click="closeAll">{{ t('Masuk', 'Sign In') }}</NuxtLink>
         </template>
+
+        <button
+          type="button"
+          class="icon-btn lang-btn mono"
+          :title="locale === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'"
+          :aria-label="locale === 'id' ? 'Switch language to English' : 'Ganti bahasa ke Indonesia'"
+          @click="setLocale(locale === 'id' ? 'en' : 'id')"
+        >
+          <span class="t-icon-swap" :data-state="locale === 'id' ? 'a' : 'b'">
+            <span class="t-icon lang-code" data-icon="a">ID</span>
+            <span class="t-icon lang-code" data-icon="b">EN</span>
+          </span>
+        </button>
 
         <button
           type="button"
@@ -320,6 +333,16 @@ async function onSwitchAccount() {
 
 .icon-btn:hover {
   background: var(--surface-hover);
+}
+.lang-btn {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.lang-code {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
 }
 
 .icon-btn:active {

@@ -2,11 +2,11 @@
 
 **Digital Creative Showcase & Community Hub**: *"Showcase Works, Share the Process."*
 
-Portofa adalah platform pamer karya kreatif lintas 5 bidang (**Game Indie**, **UI/UX & Desain Grafis**, **Ilustrasi / 3D / Pixel Art**, **Fotografi**, dan **Web / Software / IoT**) yang dilengkapi catatan proses (*devlog*), kompresi gambar WebP otomatis, antrean moderasi asinkron, dan *leaderboard trending* berbasis Redis Sorted Set.
+Portofa adalah platform pamer karya kreatif lintas 5 bidang (**Indie Game**, **UI/UX & Graphic Design**, **Illustration / 3D / Pixel Art**, **Photography**, dan **Web / Software / IoT**) dengan catatan proses (*devlog*), kompresi gambar WebP otomatis tanpa GPS EXIF, antrean moderasi asinkron, dan *leaderboard trending* berbasis Redis Sorted Set.
 
 ---
 
-## Arsitektur Sistem (6 Microservices)
+## Arsitektur Sistem (6 Microservices + Nuxt SSR)
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
     G -->|/auth/*| A[auth-service :4001]
     G -->|/works/*| S[showcase-service :4002]
     G -->|/media/*| M[media-service :4003]
-    G -->|/upvote,rating,comments,bookmark,report| I[interaction-service :4004 + BullMQ]
+    G -->|/upvote,rating,comments,bookmark,report,inquiries| I[interaction-service :4004 + BullMQ]
     G -->|/ranking/*| R[ranking-service :4005]
 
     A --> DB1[(MySQL: portofa_auth)]
@@ -32,48 +32,45 @@ flowchart LR
 
 ---
 
-## Struktur Monorepo (`npm Workspaces`)
+## Fitur Utama & Keamanan
 
-- **`frontend/`**: Frontend **Nuxt 4 + TypeScript** (SSR + Dark/Light Theme, halaman 404 *word-decode* dengan partikel interaktif, serta ikon/favicon Portofa):
-  - Halaman: `/`, `/works/[slug]`, `/creators/[id]` (profil publik kreator), `/submit` (*Drag & Drop WebP*), `/my-works` (kelola karya & kotak pesan kolaborasi masuk), `/saved` (koleksi bookmark), `/settings` (tema, profil, upload + crop foto profil maks 1 MB), `/login` & `/register` (email/password + **Google SSO**), dan `/admin` (Backend Console).
-  - Komponen utama: `AppHeader`, `CategoryTabs`, `WorkCard`, `UpvoteButton` (*optimistic update* + rollback `429 Retry-After`), `StarRatingSlider`, `ExifMetaPanel`, `DevlogArticle`, `CustomSelect`, dan `PlaytestSessionCard` (kartu **Hubungi Kreator**).
-  - Footer menampilkan status API, tautan `/admin`, dan `/docs` khusus saat login sebagai `admin`.
-- **`backend/`**: 6 microservices **Express.js + TypeScript**:
-  - `api-gateway` (`:4000`): Verifikasi JWT terpusat, CORS ketat (`ALLOWED_ORIGINS`), rate limit Redis (`429` + `Retry-After`), proxy layanan (termasuk redirect OAuth), **Scalar API Reference Dark Mode** (`/docs` & `/api/v1/docs`), dan Admin Console API (`/api/v1/admin/*` termasuk CRUD kategori, kelola karya, hapus user & komentar).
-  - `auth-service` (`:4001`): Registrasi, login (`bcryptjs`), **Google OAuth2 SSO** (`/google` & `/google/callback`), profil & avatar pengguna (`/me`), JWT Access + Refresh cookie `HttpOnly`, token rotation, dan Redis token blacklist.
-  - `showcase-service` (`:4002`): CRUD karya lintas kategori dinamis (`metadata JSON`), validasi URL `http/https`, devlog pemilik karya, cache-aside Redis (`SCAN`), dan trigger event `work.deleted`.
-  - `media-service` (`:4003`): Validasi *magic bytes* (PNG/JPEG/WebP), proteksi *image bomb*, batas upload 8 MB (cover) / 1 MB (foto profil), konversi **Sharp** ke WebP + thumbnail, otomatis *strip* EXIF GPS, dan proteksi endpoint internal via `INTERNAL_SERVICE_TOKEN`.
-  - `interaction-service` (`:4004`): Upvote (cooldown anti-spam), rating bintang `1-5`, komentar, bookmark, laporan konten, pesan *Hubungi Kreator* (`/works/:id/contact` & `/inquiries/received`), serta **BullMQ Worker** (`comment.moderate` & `work.deleted` cleanup).
-  - `ranking-service` (`:4005`): Skor *time-decay* di Redis Sorted Set (`portofa:ranking:trending:*`) + snapshot berkala ke MySQL.
-- **`packages/shared/`**: Tipe data dan helper bersama TypeScript (`@portofa/shared`).
-- **`infra/`**: Konfigurasi [nginx.conf](infra/nginx/nginx.conf), [my.cnf](infra/mysql/my.cnf), [init.sh](infra/mysql/init.sh), serta skrip [backup.sh](infra/scripts/backup.sh) dan [restore.sh](infra/scripts/restore.sh).
-- **`docs/`**: Runbook deploy VPS [deploy-vps.md](docs/deploy-vps.md), [portofa-openapi.json](docs/openapi/portofa-openapi.json), [portofa-collection.json](docs/bruno/portofa-collection.json), dan [benchmark-redis.mjs](docs/benchmark-redis.mjs).
+- **Frontend (`frontend/`, Nuxt 4 + TypeScript)**:
+  - Tata letak responsif hingga `1920x1080` dan mobile, mode Gelap/Terang dengan transisi radial wipe, serta tombol ganti bahasa langsung `ID` / `EN` di header.
+  - **Auth Terpadu (`AuthCard`)**: Login & Daftar dalam satu kartu dengan transisi halus, panel showcase beranimasi, indikator kekuatan password 3 tahap, Google SSO, dan Reset Password via SMTP OTP.
+  - **Syarat & Ketentuan 2 Bahasa (`TermsConsentBox`)**: Kotak persetujuan scrollable wajib saat Daftar Akun maupun Publikasikan Karya (keamanan data, anti-plagiarisme, dan moderasi).
+  - **Karya & Komunitas**: Filter 5 kategori, urutan *Trending / Terbaru / Top*, *optimistic upvote* dengan rollback `429 Retry-After`, rating bintang `1-5`, panel EXIF fotografi, devlog berversi, bookmark, upload + crop avatar (maks 1 MB), kotak pesan kolaborasi kreator, serta halaman 404 interaktif.
+  - **Keamanan Admin**: `/admin` dilindungi middleware SSR + client; `/docs` dan `/api/v1/openapi.json` hanya bisa diakses oleh Admin.
+- **Backend (`backend/`, 6 Microservices Express.js + TypeScript)**:
+  - `api-gateway` (`:4000`): Verifikasi JWT (`access`/`refresh` type check), CORS ketat (`ALLOWED_ORIGINS`), brute-force rate limit Redis, `x-internal-token`, Scalar API Docs Dark Mode (Admin-only), dan Admin Console API.
+  - `auth-service` (`:4001`): Registrasi & login (`bcryptjs` cost 12), Google OAuth2 SSO, SMTP OTP reset (`timingSafeEqual`), JWT Access + Refresh `HttpOnly` cookies, dan token blacklist Redis.
+  - `showcase-service` (`:4002`): CRUD karya dengan kepemilikan ketat, devlog, cache Redis, dan event cleanup.
+  - `media-service` (`:4003`): Validasi *magic bytes* (PNG/JPEG/WebP), proteksi *image bomb*, batas 8 MB (cover) / 1 MB (avatar), konversi Sharp ke WebP tanpa EXIF GPS.
+  - `interaction-service` (`:4004`): Upvote, rating, komentar, bookmark, laporan, pesan kolaborasi, dan **BullMQ Worker** moderasi & cleanup.
+  - `ranking-service` (`:4005`): Skor *time-decay* di Redis Sorted Set + snapshot MySQL.
+- **Database & Infra (`infra/`)**:
+  - MySQL (`local_infile=0`, tanpa port publik) & Redis berpassword di jaringan internal `portofa_net`.
+  - Nginx dengan header keamanan (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy`) serta template SSL/HTTPS di [nginx.ssl.conf.template](infra/nginx/nginx.ssl.conf.template).
 
 ---
 
-## Menjalankan Secara Lokal (Docker Compose)
+## Menjalankan Secara Lokal
 
-1. Salin `.env.example` menjadi `.env` dan isi seluruh kredensial:
+1. Salin `.env.example` menjadi `.env` dan isi kredensial:
    ```bash
    cp .env.example .env
    ```
-2. Jalankan seluruh stack container (`name: portofa`):
+2. Jalankan seluruh container (`name: portofa`):
    ```bash
    docker compose up -d --build
    ```
-3. Akses aplikasi melalui satu pintu Nginx (`http://127.0.0.1:8041`):
-   - **Web App:** `http://localhost:8041`
-   - **Scalar API Docs (Dark Mode):** `http://localhost:8041/docs` *(atau `/api/v1/docs`)*
-   - **Console BE (Admin):** `http://localhost:8041/admin`
-   - **Healthcheck Agregat:** `http://localhost:8041/api/v1/health`
+3. Akses di `http://127.0.0.1:8041` (API health: `/api/v1/health`).
 
 ---
 
-## Perintah Workspace & Pengujian
+## Deploy & Update ke VPS (`/opt/ofaturu`)
 
-```bash
-npm install
-npm run build                  # Build @portofa/shared lalu seluruh workspace
-npm run typecheck              # Cek TypeScript strict di seluruh workspace
-node docs/benchmark-redis.mjs  # Benchmark mini Redis cache (MISS vs HIT)
-```
+- Panduan lengkap copy-paste deploy awal, SSL HTTPS, backup/restore, dan alur kerja solo-tim untuk update tersedia di [docs/deploy-vps.md](docs/deploy-vps.md) (dan di dalam bundle siap upload `ofaturu/DEPLOY-VPS.md`).
+- Untuk update rutin di VPS:
+  ```bash
+  bash /opt/ofaturu/infra/scripts/update.sh
+  ```

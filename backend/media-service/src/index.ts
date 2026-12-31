@@ -7,10 +7,13 @@ import { randomUUID } from 'node:crypto';
 import type { MediaUploadResult } from '@portofa/shared';
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 4003);
 const UPLOAD_DIR = process.env.UPLOAD_DIR || '/data/uploads';
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 8);
 const MAX_PIXELS = 25_000_000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 await fs.mkdir(UPLOAD_DIR, { recursive: true });
 
@@ -58,7 +61,13 @@ app.get('/health', (_req, res) => {
   });
 });
 
-app.post('/upload', upload.single('file'), async (req: Request, res: Response) => {
+app.post('/upload', (req, res, next) => {
+  if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
+    res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Token internal tidak valid.' } });
+    return;
+  }
+  next();
+}, upload.single('file'), async (req: Request, res: Response) => {
   if (!req.file) {
     res.status(400).json({
       success: false,
@@ -120,13 +129,10 @@ app.post('/upload', upload.single('file'), async (req: Request, res: Response) =
   } catch (err: any) {
     res.status(400).json({
       success: false,
-      error: { code: 'IMAGE_PROCESS_FAILED', message: err?.message || 'Gagal memproses gambar.' },
+      error: { code: 'IMAGE_PROCESS_FAILED', message: IS_PROD ? 'Gagal memproses gambar.' : err?.message || 'Gagal memproses gambar.' },
     });
   }
 });
-
-const IS_PROD = process.env.NODE_ENV === 'production';
-const INTERNAL_TOKEN = process.env.INTERNAL_SERVICE_TOKEN || '';
 
 app.delete('/internal/media/:filename', async (req: Request, res: Response) => {
   if ((IS_PROD && !INTERNAL_TOKEN) || (INTERNAL_TOKEN && req.headers['x-internal-token'] !== INTERNAL_TOKEN)) {
@@ -157,7 +163,7 @@ app.use((err: any, _req: Request, res: Response, _next: express.NextFunction) =>
   }
   res.status(500).json({
     success: false,
-    error: { code: 'MEDIA_ERROR', message: err?.message || 'Kesalahan server media.' },
+    error: { code: 'MEDIA_ERROR', message: IS_PROD ? 'Kesalahan server media.' : err?.message || 'Kesalahan server media.' },
   });
 });
 

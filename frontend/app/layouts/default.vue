@@ -2,7 +2,7 @@
 const apiBase = useApiBase();
 const apiOnline = ref<boolean | null>(null);
 const { user } = useAuth();
-const { t } = useLocale();
+const { locale, setLocale, t } = useLocale();
 const isAdmin = computed(() => user.value?.role === 'admin');
 
 watch(
@@ -28,21 +28,77 @@ watch(
     </main>
     <hr class="divider" />
     <footer class="footer">
-      <div class="container footer-inner">
-        <div class="footer-brand">
-          <span class="brand-name">portofa</span>
-          <span class="brand-sep" aria-hidden="true">:</span>
-          <span>{{ t('Ruang Pamer Karya, Proses, & Apresiasi Kreatif.', 'Showcase Works, Share the Process, & Connect.') }}</span>
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand-col">
+            <div class="footer-logo">Portofa</div>
+            <p class="footer-tagline">
+              {{ t('Ruang Pamer Karya, Proses, & Apresiasi Kreatif.', 'Showcase Works, Share the Process, & Connect.') }}
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h3>{{ t('Untuk Kreator', 'For Creators') }}</h3>
+            <ul>
+              <li><NuxtLink to="/submit">{{ t('Publikasikan Karya', 'Publish a Work') }}</NuxtLink></li>
+              <li><NuxtLink to="/my-works">{{ t('Karya Saya', 'My Works') }}</NuxtLink></li>
+              <li><NuxtLink to="/saved">{{ t('Koleksi Tersimpan', 'Saved Collection') }}</NuxtLink></li>
+              <li><NuxtLink to="/settings">{{ t('Pengaturan Profil', 'Profile Settings') }}</NuxtLink></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3>{{ t('Kategori Karya', 'Categories') }}</h3>
+            <ul>
+              <li><NuxtLink to="/#explore">Indie Game</NuxtLink></li>
+              <li><NuxtLink to="/#explore">UI/UX &amp; Design</NuxtLink></li>
+              <li><NuxtLink to="/#explore">Illustration / 3D</NuxtLink></li>
+              <li><NuxtLink to="/#explore">Photography</NuxtLink></li>
+              <li><NuxtLink to="/#explore">Web / Software / IoT</NuxtLink></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3>Portofa</h3>
+            <ul>
+              <li><NuxtLink to="/#explore">Explore</NuxtLink></li>
+              <li><NuxtLink to="/#trending">Trending</NuxtLink></li>
+              <li><NuxtLink to="/login">{{ t('Masuk', 'Sign In') }}</NuxtLink></li>
+              <li><NuxtLink to="/register">{{ t('Daftar Akun', 'Sign Up') }}</NuxtLink></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3>{{ t('Akses Cepat', 'Quick Access') }}</h3>
+            <ul>
+              <li><NuxtLink to="/forgot-password">{{ t('Reset Password', 'Reset Password') }}</NuxtLink></li>
+              <li><NuxtLink to="/settings">{{ t('Preferensi Tampilan', 'Appearance') }}</NuxtLink></li>
+              <li>
+                <button type="button" class="footer-lang-btn" @click="setLocale(locale === 'id' ? 'en' : 'id')">
+                  {{ locale === 'id' ? 'Switch to English (EN)' : 'Ganti ke Bahasa Indonesia (ID)' }}
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
-        <div v-if="isAdmin" class="footer-links">
-          <span class="status-badge mono" :class="{ online: apiOnline === true, offline: apiOnline === false }" role="status">
-            <span class="status-dot" aria-hidden="true" />
-            {{ apiOnline === true ? t('API aktif', 'API online') : apiOnline === false ? t('API tidak aktif', 'API offline') : t('Memeriksa...', 'Checking...') }}
-          </span>
-          <NuxtLink to="/admin" class="mono footer-tag">Console BE</NuxtLink>
-          <a href="/api/v1/docs" target="_blank" rel="noopener noreferrer" class="mono footer-tag">
-            API Docs (Scalar)
-          </a>
+
+        <div class="footer-bottom">
+          <div class="footer-copy">© 2026 Portofa. Showcase Works, Share the Process.</div>
+          <div class="footer-links">
+            <button type="button" class="mono footer-tag footer-lang-pill" @click="setLocale(locale === 'id' ? 'en' : 'id')">
+              {{ locale.toUpperCase() }}
+            </button>
+            <template v-if="isAdmin">
+              <span class="status-badge mono" :class="{ online: apiOnline === true, offline: apiOnline === false }" role="status">
+                <span class="status-dot" aria-hidden="true" />
+                {{ apiOnline === true ? t('API aktif', 'API online') : apiOnline === false ? t('API tidak aktif', 'API offline') : t('Memeriksa...', 'Checking...') }}
+              </span>
+              <NuxtLink to="/admin" class="mono footer-tag">Console BE</NuxtLink>
+              <a href="/api/v1/docs" target="_blank" rel="noopener noreferrer" class="mono footer-tag">
+                API Docs (Scalar)
+              </a>
+            </template>
+          </div>
         </div>
       </div>
     </footer>
@@ -62,12 +118,69 @@ watch(
 }
 
 .footer {
-  padding: var(--s-2xl) 0;
+  background: var(--surface);
+  padding: 52px 0 28px;
   color: var(--text);
   font-size: 13px;
 }
 
-.footer-inner {
+.footer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 40px);
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.footer-logo {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--heading);
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.footer-tagline {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 28ch;
+}
+
+.footer-col h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+  margin-bottom: 12px;
+}
+
+.footer-col ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.footer-col a,
+.footer-lang-btn {
+  color: var(--text-muted);
+  font-size: 13px;
+  transition: color 0.15s ease;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.footer-col a:hover,
+.footer-lang-btn:hover {
+  color: var(--heading);
+}
+
+.footer-bottom {
+  padding-top: 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -75,19 +188,35 @@ watch(
   flex-wrap: wrap;
 }
 
-.footer-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--s-sm);
-}
-
-.brand-name {
-  color: var(--heading);
-  font-weight: 500;
-}
-
-.brand-sep {
+.footer-copy {
   color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.footer-lang-pill {
+  border: 0;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  background: var(--bg);
+  color: var(--heading);
+  box-shadow: var(--elev-low);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.footer-lang-pill:hover {
+  background: var(--surface-hover);
+}
+
+@media (max-width: 960px) {
+  .footer-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .footer-top {
+    grid-template-columns: 1fr;
+  }
 }
 
 .footer-links {

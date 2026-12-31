@@ -61,7 +61,7 @@ const sortOptions = computed(() => [
         type="search"
         :placeholder="t('Cari judul, tag, kreator...', 'Search by title, tag, or creator...')"
         :aria-label="t('Cari karya', 'Search works')"
-        class="input"
+        class="input search-input"
         @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
       />
       <CustomSelect
@@ -117,8 +117,14 @@ const sortOptions = computed(() => [
 .controls {
   display: flex;
   gap: var(--s-sm);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+}
+
+.search-input {
+  width: clamp(190px, 20vw, 280px);
+  height: 36px;
+  flex: 1 1 200px;
 }
 
 .btn-sm {
@@ -131,6 +137,15 @@ const sortOptions = computed(() => [
 }
 
 @media (max-width: 640px) {
+  .controls {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    width: 100%;
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
   .pill,
   .btn-sm {
     min-height: 44px;
